@@ -83,7 +83,7 @@ button{font:inherit;font-weight:800;color:#4a2c2a;cursor:pointer}
 @keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 
 /* result */
-#result{background:linear-gradient(#fff0c9,#ffc98a);align-items:center;justify-content:center;text-align:center;padding:16px;gap:10px}
+#result{background:linear-gradient(#fff0c9,#ffc98a);align-items:center;justify-content:safe center;text-align:center;padding:16px;gap:10px}
 #result h2{margin:0;font-size:30px}
 .bigstar{font-size:60px;color:#f5a800;letter-spacing:6px;text-shadow:0 4px 0 #b8860b}
 .bigstar i{font-style:normal;color:#e0d2b8;text-shadow:none}
@@ -193,3 +193,9 @@ body[data-w="6"] #signSub{background:#ffd43b}
 .gb i{display:block;height:100%;background:#ffb703}
 .chip.pulse{animation:pulse 1.2s infinite}
 @media(max-width:560px){.pp{width:100%;min-height:0;flex-direction:row;gap:10px;justify-content:flex-start;padding:8px 14px;flex-wrap:wrap}.pp small{flex-basis:auto}}
+
+.cstrip{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:360px;margin:0 auto}
+.cstrip canvas{width:44px;height:54px;border-radius:10px;background:#fff8;border:2px solid #5b3a29}
+.cstrip canvas.cl{background:#e9e4da;border-color:#b8a898}
+.cstrip canvas.cn{background:#fff3a8;border-color:#f5a800;animation:cpop .7s ease-out both;box-shadow:0 0 12px #f5a800}
+@keyframes cpop{0%{transform:scale(0.2) rotate(-20deg);opacity:0}60%{transform:scale(1.5) rotate(6deg);opacity:1}100%{transform:scale(1.15)}}

@@ -707,7 +707,11 @@
     h += '<div class="rline">코인 +' + G.earned + ' · 새로 익힌 표현 🌟 +' + G.newKeys + '</div>';
     h += '<div class="rline">이 단원 익힌 표현 🌟 ' + m[0] + '/' + m[1] + '</div>';
     if (G.d.endless) h += '<div class="rline">내 기록 ' + (S.best[G.g + ':' + G.u + ':' + G.s] || 0) + '명' + (rec ? ' · 새 기록!' : '') + '</div>';
-    if (G.newCards.length) h += '<div class="rline cardnew">새 친구 ' + G.newCards.slice(0, 3).map(function (d) { return esc(d.nm); }).join(', ') + (G.newCards.length > 3 ? ' 외 ' + (G.newCards.length - 3) + '명' : '') + ' · 도감 ' + cardCount(G.g) + '/12</div>';
+    const dsR = designs(G.g), newIds = G.newCards.map(function (d) { return d.id; });
+    if (G.newCards.length || cardCount(G.g) < dsR.length) {
+      h += '<div class="rline cardnew">' + (G.newCards.length ? '새 친구 ' + G.newCards.slice(0, 3).map(function (d) { return esc(d.nm); }).join(', ') + (G.newCards.length > 3 ? ' 외 ' + (G.newCards.length - 3) + '명' : '') + ' · ' : '') + '도감 ' + cardCount(G.g) + '/' + dsR.length + (G.newCards.length || cardCount(G.g) === dsR.length ? '' : ' · 다음 친구는 누구?') + '</div>';
+      h += '<div class="cstrip">' + dsR.map(function (d, i) { return '<canvas width="44" height="54" data-i="' + i + '" class="' + (S.cards[d.id] ? (newIds.indexOf(d.id) >= 0 ? 'cn' : 'co') : 'cl') + '"></canvas>'; }).join('') + '</div>';
+    }
     const ng = nextGoal(); let canBuy = false;
     if (ng) { canBuy = S.coins >= ng.c; h += '<div class="rline goal">' + (canBuy ? '살 수 있어요! ' : '다음 목표 · ') + esc(ng.n) + ' <span class="gb"><i style="width:' + Math.min(100, Math.round(S.coins / ng.c * 100)) + '%"></i></span> 🪙 ' + Math.min(S.coins, ng.c) + '/' + ng.c + '</div>'; }
     if (nw > old) h += '<div class="rline">새 메달 ' + MEDAL[nw] + '</div>';
@@ -721,6 +725,12 @@
     if ((stars || G.d.endless) && nx) h += '<button class="big" id="rNext" style="background:#2bb3a3">다음 판</button>';
     h += '<button class="chip' + (canBuy ? ' gold pulse' : '') + '" id="rShop">식당 꾸미기</button><button class="chip" id="rHome">판 고르기</button></div>';
     r.innerHTML = h;
+    r.querySelectorAll('.cstrip canvas').forEach(function (cv, k) {
+      const d = dsR[+cv.dataset.i], c = cv.getContext('2d'), has = !!S.cards[d.id]; c.save(); c.translate(22, 50); c.scale(0.22, 0.22);
+      if (!has) c.filter = 'brightness(0) opacity(.3)';
+      try { A.drawChar(c, d, A.SHIRTS[+cv.dataset.i % A.SHIRTS.length], has ? 'happy' : 'idle', 0.3, +cv.dataset.i); } catch (e) { } c.restore();
+      if (cv.className === 'cn') cv.style.animationDelay = (0.5 + 0.35 * k % 1) + 's';
+    });
     const g = G.g, u = G.u, s = G.s;
     r.querySelectorAll('.rvb').forEach(function (b) { b.onclick = function () { ac(); say(ml[+b.dataset.i].en, true); }; });
     $('#rAgain').onclick = function () { prepAsk(g, u, s); };
