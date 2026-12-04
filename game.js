@@ -146,6 +146,7 @@
   function starStr(n) { return '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>'; }
   function renderDay() {
     const g = S.grade, u = S.unit, un = pool(g).units[u - 1], st = stars(g, u), box = $('#dayp');
+    try { const pa = S.prog[g][u] || []; CL.open({ grade: g, unit: u, done: pa.filter(function (x) { return x > 0; }).length, starSum: pa.reduce(function (x, y) { return x + y; }, 0), learned: mastered(g, u)[0], total: mastered(g, u)[1] }); } catch (e) { }
     let nextI = st.findIndex(function (x) { return x === 0; }); if (nextI < 0) nextI = 0;
     let h = '<h3>' + u + '일차 · ' + un.title + '</h3><div class="sub">' + un.titleKo + '</div>';
     h += '<div class="grp"><h4>첫 번째 시간 · 기본</h4><div class="shifts">';
@@ -171,6 +172,7 @@
   function startShift(g, u, s) {
     stopSay();
     S.grade = g; S.unit = u; save();
+    try { CL.begin(); } catch (e) { }
     const P = pool(g), d = SH[s], pk = perk();
     const units = d.prev ? Array.from({ length: u }, function (_, i) { return i + 1; }) : [u];
     const hide = !!d.hide && S.voi && canSpeak();
@@ -367,6 +369,7 @@
     save();
     G.running = false;
     const nw = medal(G.g, G.u), m = mastered(G.g, G.u);
+    if (stars) { try { const pa = S.prog[G.g][G.u]; CL.round({ grade: G.g, unit: G.u, round: G.s, stars: stars, done: pa.filter(function (x) { return x > 0; }).length, starSum: pa.reduce(function (x, y) { return x + y; }, 0), learned: m[0], total: m[1], redo: G.redoN }); } catch (e) { } }
     stopSay(); sfx(stars ? 'win' : 'lose');
     const r = $('#result');
     let h = '<h2>' + (stars ? (stars === 3 ? '대성공! 손님이 모두 기뻐해요' : '영업 끝! 수고했어요') : '문을 닫았어요. 다시 도전해요!') + '</h2>';
@@ -522,6 +525,7 @@
   /* ---------- 시작 ---------- */
   syncSwitches();
   show('home');
+  try { CL.mount($('#clHost')); CL.ready(function (i) { if (i.grade && !qs.get('g')) { S.grade = i.grade; save(); if (screen === 'home') renderHome(); } }); } catch (e) { }
   if (AUTO && !qs.has('ff')) setInterval(function () { step(0.05); }, 50);
   requestAnimationFrame(frame);
   if (qs.get('s')) {
