@@ -104,3 +104,19 @@ button{font:inherit;font-weight:800;color:#4a2c2a;cursor:pointer}
 
 #bPause{padding:4px 10px;font-size:13px;flex:none}
 @media (max-width:460px){#hTitle{display:none}#hud{justify-content:space-between}}
+/* 개선: 터치·피드백·결과 */
+.chip{min-height:44px}
+#bPause{min-height:40px;padding:4px 14px}
+.opt{min-height:56px}
+.opt.fb{pointer-events:none}
+.opt.yes{background:#b2f2bb;border-color:#2b8a3e;animation:yes .35s}
+@keyframes yes{40%{transform:scale(1.04)}}
+.bigstar span.on{display:inline-block;animation:starin .6s}
+.bigstar span.off{display:inline-block;color:#e0d2b8;text-shadow:none}
+@keyframes starin{0%{transform:scale(1)}35%{transform:scale(1.7) rotate(-14deg)}100%{transform:scale(1)}}
+.rv{display:flex;flex-direction:column;gap:6px;align-items:center;margin-top:4px}
+.rv small{font-size:14px;color:#7a5a48}
+.rvb{border:3px solid #5b3a29;border-radius:14px;background:#fff;padding:8px 14px;font-size:17px;min-height:48px;box-shadow:0 3px 0 #5b3a29;max-width:96vw}
+.rvb i{display:block;font-style:normal;font-weight:700;font-size:12px;color:#7a5a48}
+.rvb:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a29}
+@media (max-height:780px){.sign{font-size:24px;padding:4px 22px;margin-bottom:4px}.seg{margin:2px 0 4px}.seg button{padding:6px 20px}.tile{min-height:60px}#dayp{margin:6px 0 4px;padding:8px 10px}.sbtn{padding:6px 10px}.grp{margin-top:4px}.topbar{padding:4px 10px}}

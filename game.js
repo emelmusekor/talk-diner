@@ -80,8 +80,8 @@
   function pickVoice() { try { const vs = speechSynthesis.getVoices(); voice = vs.find(function (v) { return /en[-_]US/i.test(v.lang); }) || vs.find(function (v) { return /^en/i.test(v.lang); }) || null; } catch (e) { } }
   if ('speechSynthesis' in window) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch (e) { } }
   function canSpeak() { return 'speechSynthesis' in window && !!voice; }
-  function say(txt) {
-    if (!S.voi || !txt || !('speechSynthesis' in window)) return;
+  function say(txt, force) {
+    if ((!S.voi && !force) || !txt || !('speechSynthesis' in window)) return;
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = S.grade === 4 ? 0.8 : 0.9; speechSynthesis.speak(u); } catch (e) { }
   }
   function stopSay() { try { speechSynthesis.cancel(); } catch (e) { } }
@@ -179,7 +179,7 @@
     G = {
       running: true, g: g, u: u, s: s, d: d, P: P, units: units, hide: hide, hearts: pk.hearts, maxH: pk.hearts, lost: 0, earned: 0, handled: 0, spawned: 0, total: d.N,
       custs: [], queue: [], seats: [null, null, null], t: 0, spawnT: 0.6, missed: new Map(), newKeys: 0, combo: 0, phase: 'main', sel: null, parts: [], decks: {},
-      shake: 0, bell: 0, redoList: [], ending: 0, fail: false, k: (s >= 4 || (g === 6 && u >= 5)) ? 4 : 3, pat: ((g === 4 ? 22 : 19) * d.pm * (1 - 0.012 * (u - 1))) * pk.patf, pk: pk, bot: 0, redoN: 0
+      shake: 0, bell: 0, redoList: [], ending: 0, fail: false, missL: [], k: (s >= 4 || (g === 6 && u >= 5)) ? 4 : 3, pat: ((g === 4 ? 22 : 19) * d.pm * (1 - 0.012 * (u - 1))) * pk.patf, pk: pk, bot: 0, redoN: 0
     };
     G.pat = ((g === 4 ? 22 : 19) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat;
     $('#hTitle').textContent = u + '일차 · ' + d.name;
@@ -265,7 +265,19 @@
   function answer(i, btn) {
     const c = G && G.sel; if (!c || c.state !== 'wait' || c.seat < 0 || G.ending) return;
     ac();
-    if (c.q.opts[i].ok) serve(c); else { if (btn) btn.classList.add('no'); wrong(c, 'wrong'); }
+    const q = c.q;
+    if (q.opts[i].ok) serve(c); else { if (btn) btn.classList.add('no'); wrong(c, 'wrong'); }
+    fbShow(q, i);
+  }
+  function fbShow(q, i) {
+    try {
+      const op = $('#opts'); op.innerHTML = '';
+      q.opts.forEach(function (o, k) {
+        const b = document.createElement('button'); b.className = 'opt fb' + (o.ok ? ' yes' : (k === i ? ' no' : ''));
+        b.innerHTML = '<span class="k">' + (k + 1) + '</span>'; b.appendChild(document.createTextNode(o.t)); op.appendChild(b);
+      });
+      $('#prmt').textContent = q.prompt + (q.mode === 'C' && q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = '';
+    } catch (e) { }
   }
   function markDone(c) {
     c.q.keys.forEach(function (k) { if (!S.done[G.g][k]) { S.done[G.g][k] = 1; G.newKeys++; } });
@@ -289,11 +301,11 @@
     if (c.redo) toast('다시 맞혔어요! 멋져요! 🌟', 'good');
     G.sel = null; hud(); autoSelLater();
   }
-  function autoSelLater() { renderPanel(); setTimeout(function () { if (G && !G.sel && !G.ending) autoSel(); }, 350); }
+  function autoSelLater(ms) { renderPanel(); setTimeout(function () { if (G && !G.sel && !G.ending) autoSel(); }, ms || 350); }
   function wrong(c, why) {
     c.state = 'angry'; c.hold = 0.8; G.combo = 0;
     if (!c.redo) {
-      G.hearts--; G.lost++; G.handled++; G.missed.set(c.q.keys[0], c.q.item);
+      G.hearts--; G.lost++; G.handled++; G.missed.set(c.q.keys[0], c.q.item); G.missL.push({ en: c.q.answerEn, ko: c.q.answerKo });
       G.shake = 0.35; const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     }
     sfx('bad');
@@ -303,7 +315,7 @@
     if (G.sel === c) { G.sel = null; renderPanel(); }
     hud();
     if (G.hearts <= 0 && !G.ending) { G.fail = true; G.ending = 1.6; }
-    else autoSelLater();
+    else autoSelLater(why === 'wrong' ? 900 : 350);
   }
   function esc(s) { return String(s).replace(/[&<>]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]; }); }
 
@@ -353,7 +365,7 @@
   function wrongQueue(c) {
     // 줄 서다 지친 손님
     c.out = true; c.outT = 1.2; c.state = 'angry';
-    if (!c.redo) { G.hearts--; G.lost++; G.handled++; G.combo = 0; G.missed.set(c.q.keys[0], c.q.item); G.shake = 0.35; const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); sfx('bad'); toast('손님이 기다리다 갔어요. 정답: <b>' + esc(c.q.answerEn) + '</b>', 'miss'); hud(); if (G.hearts <= 0 && !G.ending) { G.fail = true; G.ending = 1.6; } }
+    if (!c.redo) { G.hearts--; G.lost++; G.handled++; G.combo = 0; G.missed.set(c.q.keys[0], c.q.item); G.missL.push({ en: c.q.answerEn, ko: c.q.answerKo }); G.shake = 0.35; const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); sfx('bad'); toast('손님이 기다리다 갔어요. 정답: <b>' + esc(c.q.answerEn) + '</b>', 'miss'); hud(); if (G.hearts <= 0 && !G.ending) { G.fail = true; G.ending = 1.6; } }
   }
   function startRedo() {
     if (G.fail || !G.missed.size) { finish(); return; }
@@ -373,17 +385,20 @@
     stopSay(); sfx(stars ? 'win' : 'lose');
     const r = $('#result');
     let h = '<h2>' + (stars ? (stars === 3 ? '대성공! 손님이 모두 기뻐해요' : '영업 끝! 수고했어요') : '문을 닫았어요. 다시 도전해요!') + '</h2>';
-    h += '<div class="bigstar">' + starStr(stars) + '</div>';
+    h += '<div class="bigstar">' + [1, 2, 3].map(function (n) { return '<span class="' + (n <= stars ? 'on' : 'off') + '" style="animation-delay:' + (0.25 * n) + 's">★</span>'; }).join('') + '</div>';
     h += '<div class="rline">코인 +' + G.earned + ' · 새로 익힌 표현 🌟 +' + G.newKeys + '</div>';
     h += '<div class="rline">이 단원 익힌 표현 🌟 ' + m[0] + '/' + m[1] + '</div>';
     if (nw > old) h += '<div class="rline">새 메달 ' + MEDAL[nw] + '</div>';
     if (G.redoN && !G.fail) h += '<div class="rline">다시 맞힌 손님 칭찬해요! 짝짝짝</div>';
+    const seenM = {}, ml = G.missL.filter(function (x) { if (!x.en || seenM[x.en]) return false; seenM[x.en] = 1; return true; }).slice(0, 3);
+    if (ml.length) h += '<div class="rv"><small>다시 볼 말</small>' + ml.map(function (x, i) { return '<button class="rvb" data-i="' + i + '">🔊 ' + esc(x.en) + (x.ko ? '<i>' + esc(x.ko) + '</i>' : '') + '</button>'; }).join('') + '</div>';
     h += '<div class="rbtns">';
     h += '<button class="big" id="rAgain">다시 하기</button>';
     if (stars && G.s < 6) h += '<button class="big" id="rNext" style="background:#2bb3a3">다음 판</button>';
     h += '<button class="chip" id="rShop">식당 꾸미기</button><button class="chip" id="rHome">처음으로</button></div>';
     r.innerHTML = h;
     const g = G.g, u = G.u, s = G.s;
+    r.querySelectorAll('.rvb').forEach(function (b) { b.onclick = function () { ac(); say(ml[+b.dataset.i].en, true); }; });
     $('#rAgain').onclick = function () { startShift(g, u, s); };
     if ($('#rNext')) $('#rNext').onclick = function () { startShift(g, u, s + 1); };
     $('#rShop').onclick = function () { show('shop'); };
