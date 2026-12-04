@@ -331,6 +331,7 @@
     else if (G.phase === 'main') {
       if (G.spawned < G.total) {
         G.spawnT -= dt;
+        if (!active() && G.spawnT > 0.8) G.spawnT = 0.8;
         if (G.spawnT <= 0 && G.queue.length < 4) {
           G.spawned++; spawn(nextItem(), false);
           const f = G.spawned / G.total; G.spawnT = lerp(G.d.int[0], G.d.int[1], f) * (0.85 + rnd() * 0.3);
