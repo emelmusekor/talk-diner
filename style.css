@@ -176,8 +176,10 @@ body[data-w="6"] #signSub{background:#ffd43b}
 .sbtn{width:100%}
 .sbtn.lock{background:#e4ddd0;color:#8a7a6a;box-shadow:0 3px 0 #b9ad9b;border-color:#8a7a6a}
 
-#prepOpts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#prepOpts,#forkOpts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .prepc{max-width:min(94vw,640px)}
+#fork .prepc{width:min(94vw,440px)}
+#fork .pp{width:min(40vw,176px)}
 .pp{border:4px solid #5b3a29;background:#fff;border-radius:18px;padding:10px 8px;width:176px;min-height:128px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 4px 0 #5b3a29;font-size:18px}
 .pp .pi{font-size:34px;line-height:1.1}
 .pp small{font-size:13px;color:#7a5a48;font-weight:700}
