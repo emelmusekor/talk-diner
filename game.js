@@ -9,12 +9,12 @@
   const NR = 20; // 판 칸 수(18판 + 끝없는 도전 2판)
 
   /* ---------- 저장 ---------- */
-  function def() { return { grade: 4, unit: 1, coins: 0, own: {}, menu: { toast: 1 }, prog: { 4: {}, 6: {} }, done: { 4: {}, 6: {} }, snd: true, voi: true, p2: { 4: {}, 6: {} }, p2m: 0, up: { timer: 0, helper: 0 }, cards: {}, best: {} }; }
+  function def() { return { grade: 4, unit: 1, coins: 0, own: {}, menu: { toast: 1 }, prog: { 4: {}, 6: {} }, done: { 4: {}, 6: {} }, snd: true, voi: true, p2: { 4: {}, 6: {} }, att: { 4: {}, 6: {} }, p2m: 0, up: { timer: 0, helper: 0 }, cards: {}, best: {} }; }
   function load() {
     let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
     const s = Object.assign(def(), (o && typeof o === 'object') ? o : {});
     const d = def();
-    ['prog', 'done', 'p2'].forEach(function (k) { if (!s[k] || typeof s[k] !== 'object') s[k] = d[k]; [4, 6].forEach(function (g) { if (!s[k][g] || typeof s[k][g] !== 'object') s[k][g] = {}; }); });
+    ['prog', 'done', 'p2', 'att'].forEach(function (k) { if (!s[k] || typeof s[k] !== 'object') s[k] = d[k]; [4, 6].forEach(function (g) { if (!s[k][g] || typeof s[k][g] !== 'object') s[k][g] = {}; }); });
     ['own', 'menu', 'cards', 'best'].forEach(function (k) { if (!s[k] || typeof s[k] !== 'object') s[k] = d[k]; });
     if (!s.up || typeof s.up !== 'object') s.up = d.up;
     s.up.timer = Math.max(0, Math.min(3, +s.up.timer || 0)); s.up.helper = Math.max(0, Math.min(3, +s.up.helper || 0));
@@ -240,6 +240,8 @@
     let nextI = st.slice(0, 18).findIndex(function (x) { return x === 0; });
     const cleared = nextI < 0; if (cleared) nextI = -1;
     const openEnd = cleared || qs.has('dev');
+    const freeAll = qs.has('solo') || qs.has('dev') || AUTO, at = S.att[g][u] || [];
+    function isOpen(i) { if (freeAll || i === 0 || i >= 18) return true; for (let j = i - 1; j < 18; j++) if (st[j] > 0 || at[j]) return true; return false; }
     const mm = mastered(g, u);
     let h = '<h3>' + u + '일차 · ' + un.title + '</h3><div class="sub">' + un.titleKo + ' · 익힌 표현 🌟 ' + mm[0] + '/' + mm[1] + (medal(g, u) ? ' ' + MEDAL[medal(g, u)] : '') + '</div>';
     for (let z = 1; z <= 5; z++) {
@@ -248,15 +250,16 @@
         h += '<div class="grp z5 lock"><h4>' + ZN[g][4] + '</h4><div class="lk">18판을 모두 깨면 열려요</div></div>'; continue;
       }
       h += '<div class="grp z' + z + '"><h4>' + ZN[g][z - 1] + '</h4><div class="shifts">';
-      idx.forEach(function (i) { h += sbtn(i + 1, st[i], nextI === i, z === 5 ? S.best[g + ':' + u + ':' + (i + 1)] : null); });
+      idx.forEach(function (i) { h += sbtn(i + 1, st[i], nextI === i, z === 5 ? S.best[g + ':' + u + ':' + (i + 1)] : null, !isOpen(i)); });
       h += '</div></div>';
     }
     box.innerHTML = h;
-    box.querySelectorAll('.sbtn').forEach(function (b) { b.onclick = function () { ac(); startShift(g, u, +b.dataset.s); }; });
+    box.querySelectorAll('.sbtn:not(.lock)').forEach(function (b) { b.onclick = function () { ac(); startShift(g, u, +b.dataset.s); }; });
     if (nextI >= 0) { const nb = box.querySelector('.sbtn.next'); if (nb && !renderDay._once) { renderDay._once = 1; } }
   }
-  function sbtn(s, n, next, best) {
+  function sbtn(s, n, next, best, lock) {
     const d = RD[S.grade][s - 1];
+    if (lock) return '<button class="sbtn lock" disabled><span class="ic">🔒</span><span class="nm">' + s + '. ???<small>앞 판을 마치면 열려요</small></span></button>';
     return '<button class="sbtn' + (next ? ' next' : '') + '" data-s="' + s + '"><span class="ic">' + d.ic + '</span><span class="nm">' + s + '. ' + d.name + '<small>' + (best ? '기록 ' + best + '명' : d.sub) + '</small></span><span class="st">' + starStr(n) + '</span></button>';
   }
   document.querySelectorAll('.seg button[data-g]').forEach(function (b) { b.onclick = function () { S.grade = +b.dataset.g; save(); sfx('pick'); document.body.dataset.w = S.grade; renderHome(); }; });
@@ -381,12 +384,12 @@
     if (hid) { $('#prmt').textContent = '🔊 눌러서 다시 들어요'; $('#prmk').textContent = MODE_LABEL[q.mode]; }
     else if (q.mode === 'I' || q.mode === 'J') { $('#prmt').textContent = q.prompt; $('#prmk').textContent = ''; }
     else if (q.mode === 'C') { $('#prmt').textContent = q.prompt + (q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = MODE_LABEL.C; }
-    else { $('#prmt').textContent = q.prompt; $('#prmk').textContent = MODE_LABEL[q.mode] + (q.promptKo ? ' · ' + q.promptKo : ''); }
+    else { $('#prmt').textContent = q.prompt; $('#prmk').textContent = MODE_LABEL[q.mode] + (q.promptKo && q.mode !== 'D' ? ' · ' + q.promptKo : ''); }
     hb.style.display = G.hints > 0 ? '' : 'none'; $('#hintN').textContent = G.hints;
     if (q.type === 'build') {
       op.className = 'chips'; sl.innerHTML = slotsHtml(c);
       q.parts.forEach(function (p, i) {
-        const b = document.createElement('button'); b.className = 'opt chip2' + (c.used[i] ? ' used' : ''); b.textContent = p;
+        const b = document.createElement('button'); b.className = 'opt chip2' + (c.used[i] ? ' used' : ''); b.textContent = q.disp ? q.disp[i] : p;
         b.onclick = function () { tapPart(i, b); }; op.appendChild(b);
       });
       return;
@@ -448,7 +451,7 @@
         const b = document.createElement('button'); b.className = 'opt fb' + (o.ok ? ' yes' : (k === i ? ' no' : '')) + (o.gone ? ' gone' : '');
         b.innerHTML = '<span class="k">' + (k + 1) + '</span>'; const sp = document.createElement('span'); sp.className = 't'; sp.textContent = o.t; b.appendChild(sp); op.appendChild(b);
       });
-      $('#prmt').textContent = q.prompt + (q.mode === 'C' && q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = '';
+      $('#prmt').textContent = q.prompt + (q.mode === 'C' && q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = q.mode === 'D' ? q.promptKo : '';
     } catch (e) { }
   }
   function markDone(q) {
@@ -596,6 +599,8 @@
     const stars = starsFor();
     const wasClear = allClear(G.g, G.u), old = medal(G.g, G.u);
     if (!S.p2[G.g][G.u]) S.p2[G.g][G.u] = new Array(NR).fill(0);
+    if (!S.att[G.g][G.u]) S.att[G.g][G.u] = new Array(NR).fill(0);
+    S.att[G.g][G.u][G.s - 1] = 1;
     S.p2[G.g][G.u][G.s - 1] = Math.max(S.p2[G.g][G.u][G.s - 1] || 0, stars);
     let rec = false;
     if (G.d.endless) { const bk = G.g + ':' + G.u + ':' + G.s; if (G.served > (S.best[bk] || 0)) { S.best[bk] = G.served; rec = G.served > 0; } }

@@ -98,6 +98,11 @@
       u.sentences.forEach(function (s) { sentSet.add(norm(s.en)); });
       u.qa.forEach(function (x) { sentSet.add(norm(x.q)); sentSet.add(norm(x.a)); });
     });
+    const names = new Set(['i']);
+    L.forEach(function (u) {
+      u.words.forEach(function (w) { w.en.split(' ').forEach(function (x) { if (/^[A-Z]/.test(x)) names.add(coreOf(x)[0].toLowerCase()); }); });
+      u.sentences.concat(u.qa.map(function (x) { return { en: x.q }; }), u.qa.map(function (x) { return { en: x.a }; })).forEach(function (s) { const tk0 = tokensOf(s.en); tk0.forEach(function (x, i) { if (i > 0 && !/[.?!]$/.test(tk0[i - 1]) && /^[A-Z]/.test(x)) names.add(coreOf(x)[0].toLowerCase()); }); });
+    });
     const P0 = { sentSet: sentSet };
     L.forEach(function (u) {
       const un = { n: u.n, title: u.title, titleKo: u.titleKo, keys: new Set(), A: [], B: [], C: [], Cw: [], Cs: [], D: [], F: [], M: [], N: [], S: [], H: [], I: [], J: [], K: [], sents: u.sentences.map(function (s) { return s.en; }) };
@@ -144,7 +149,7 @@
     units.forEach(function (un) {
       un.A.forEach(function (e) { if (byA[norm(e.a)].size === 1) un.B.push(Object.assign({}, e, { mode: 'B' })); });
     });
-    return { grade: grade, units: units, allQA: allQA, allW: allW, allS: allS, allWE: allWE, allWords: allWords, sentSet: sentSet };
+    return { grade: grade, units: units, allQA: allQA, allW: allW, allS: allS, allWE: allWE, allWords: allWords, sentSet: sentSet, names: names };
   }
 
   function candA(P, it) {
@@ -181,11 +186,17 @@
     for (let i = 0; i < 12 && arr.length > 1 && r.join('|') === arr.join('|') && new Set(arr).size > 1; i++) r = shuffle(arr, rnd);
     return r;
   }
+  function dispTok(P, tok, idx) {
+    const core = coreOf(tok)[0].toLowerCase();
+    if (/^I(['’]|$)/.test(tok) || P.names.has(core)) return tok;
+    if (!/^[A-Z]/.test(tok)) return tok;
+    return tok.charAt(0).toLowerCase() + tok.slice(1);
+  }
   function labelOf(it) { return (it.emoji ? it.emoji + ' ' : '') + it.ko; }
   // 문제 하나 만들기: k = 보기 개수
   function makeQ(P, it, k, rnd) {
     rnd = rnd || Math.random;
-    let prompt, promptKo = '', say, opts, answerEn, answerKo = '', type = 'pick', target = null, parts = null, bub = null, big = false, extraT = 0, fb = '';
+    let disp = null, prompt, promptKo = '', say, opts, answerEn, answerKo = '', type = 'pick', target = null, parts = null, bub = null, big = false, extraT = 0, fb = '';
     const m = it.mode;
     if (m === 'A') {
       const d = pick(candA(P, it), k - 1, it.unit, rnd);
@@ -219,11 +230,11 @@
       opts = letterOpts(ch[idx], k, rnd);
     } else if (m === 'S') {
       target = P.grade === 6 ? chunks(it.en) : it.en.split('');
-      parts = shufDiff(target, rnd); type = 'build';
+      parts = shufDiff(target, rnd); type = 'build'; disp = parts.map(function (x) { return x.toLowerCase(); });
       prompt = (it.emoji ? it.emoji + ' ' : '') + it.ko; say = it.en; answerEn = it.en; answerKo = it.ko;
       extraT = 1.3 * target.length; opts = [];
     } else if (m === 'H') {
-      target = tokensOf(it.en); parts = shufDiff(target, rnd); type = 'build';
+      target = tokensOf(it.en); parts = shufDiff(target, rnd); type = 'build'; disp = parts.map(function (x) { return dispTok(P, x); });
       prompt = it.ko; say = it.en; answerEn = it.en; answerKo = it.ko;
       extraT = 2.2 * target.length; opts = [];
     } else if (m === 'I') {
@@ -264,7 +275,7 @@
       prompt = mk.join(' '); promptKo = it.ko; say = ''; answerEn = it.en; answerKo = it.ko; extraT = 2;
       opts = d.map(function (e) { return { t: e.en, ok: false }; }); opts.push({ t: ans, ok: true });
     }
-    return { mode: m, type: type, target: target, parts: parts, unit: it.unit, keys: it.keys, prompt: prompt, promptKo: promptKo, emoji: m === 'C' ? (it.emoji || '') : '', say: say, answerEn: answerEn, answerKo: answerKo, bub: bub || prompt, big: big, extraT: extraT, fb: fb, opts: type === 'build' ? [] : shuffle(opts, rnd), item: it };
+    return { mode: m, type: type, target: target, parts: parts, disp: disp, unit: it.unit, keys: it.keys, prompt: prompt, promptKo: promptKo, emoji: m === 'C' ? (it.emoji || '') : '', say: say, answerEn: answerEn, answerKo: answerKo, bub: bub || prompt, big: big, extraT: extraT, fb: fb, opts: type === 'build' ? [] : shuffle(opts, rnd), item: it };
   }
 
   const api = { build: build, makeQ: makeQ, norm: norm, group: group, isYN: isYN, koOverlap: koOverlap, candA: candA, candB: candB, candC: candC, shuffle: shuffle, chunks: chunks, tokensOf: tokensOf };

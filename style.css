@@ -173,3 +173,4 @@ body[data-w="6"] #signSub{background:#ffd43b}
 .shifts{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 #dayp{margin:6px 0 4px}
 .sbtn{width:100%}
+.sbtn.lock{background:#e4ddd0;color:#8a7a6a;box-shadow:0 3px 0 #b9ad9b;border-color:#8a7a6a}
