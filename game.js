@@ -560,6 +560,7 @@
     say(c.q.answerEn);
     if (c.redo) toast('다시 맞혔어요! 멋져요! 🌟', 'good');
     if (c.boss && !c.bossBad) toast('평론가가 별 다섯 개를 줬어요! ⭐', 'good');
+    if (!c.redo) { const tt = $('#toast div'); if (tt && /miss/.test(tt.className)) $('#toast').innerHTML = ''; }
     G.sel = null; hud(); autoSelLater();
   }
   function autoSelLater(ms) { renderPanel(); if (G) G.selT = (ms || 350) / 1000; }
@@ -572,7 +573,8 @@
     }
     sfx('bad');
     const ans = q.fb ? '틀린 줄: ' + esc(q.fb).replace(' → ', ' → <b>') + '</b>' : '정답: <b>' + esc(q.answerEn) + '</b>' + (q.answerKo ? ' <small>(' + esc(q.answerKo) + ')</small>' : '');
-    toast((why === 'late' ? '늦었어요! ' : '아쉬워요! ') + ans, 'miss');
+    const pq = (q.prompt && q.prompt.length < 44 && !q.fb) ? '<small class="tq">' + esc(q.prompt) + '</small> ' : '';
+    toast((why === 'late' ? '늦었어요! ' : '아쉬워요! ') + pq + ans, 'miss');
     setTimeout(function () { say(q.answerEn); }, 250);
     for (let i = 0; i < 5; i++) pSteam(c);
     hud();
