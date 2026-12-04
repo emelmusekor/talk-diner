@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>톡톡 영어 식당 · 선생님</title>
+<style>body{font-family:"Malgun Gothic",sans-serif;max-width:820px;margin:0 auto;padding:16px;line-height:1.6;color:#333;background:#fffaf0}h1{font-size:22px}h2{font-size:17px;border-bottom:2px solid #ff7a59;padding-bottom:2px;margin-top:22px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#ffe8a3}a{color:#e8590c}code{background:#eee;padding:1px 4px;border-radius:4px}</style></head><body>
+<h1>톡톡 영어 식당 · 선생님용</h1>
+<p>손님이 영어로 묻거나 말하면, 기다림 막대가 닳기 전에 알맞은 보기를 골라 응대하는 게임입니다. 맞히면 코인, 틀리거나 늦으면 하트가 줄어요. 코인으로 식당을 꾸미고 메뉴를 열 수 있어요.</p>
+<h2>수업 쓰는 법 (단원 하나를 두 번에 나누기)</h2>
+<table><tr><th>시간</th><th>판</th><th>내용</th></tr>
+<tr><td rowspan="3">첫 번째 (15~20분) 기본</td><td>1. 듣고 답하기</td><td>손님의 영어 질문을 듣고 알맞은 대답 고르기</td></tr>
+<tr><td>2. 답 보고 질문</td><td>손님의 대답을 보고 알맞은 질문 고르기</td></tr>
+<tr><td>3. 뜻 보고 영어</td><td>우리말을 보고 알맞은 낱말·문장 고르기</td></tr>
+<tr><td rowspan="3">두 번째 (15~20분) 도전</td><td>4. 영업 러시</td><td>세 가지 판을 섞어 손님이 빨리 옴</td></tr>
+<tr><td>5. 귀로만 영업</td><td>글자 없이 소리만 듣고 답하기 (음성이 안 나오는 기기에서는 글자가 보여요)</td></tr>
+<tr><td>6. 단골 총출동</td><td>1일부터 해당 단원까지 섞어서, 보기 4개, 가장 빠르게</td></tr></table>
+<p>틀린 손님은 판이 끝날 때 한 번 더 찾아와요(하트가 줄지 않아요). 이때 맞히면 익힌 표현에 🌟이 더해집니다. 단원 메달은 여섯 판의 별로 정해져요.</p>
+<h2>칠판에 줄 주소</h2>
+<p>주소 끝에 <code>?g=학년&amp;u=단원</code>을 붙이면 그 단원이 바로 열려요. 기록은 기기마다 따로 저장됩니다.</p>
+<div id="links"></div>
+<p style="font-size:13px;color:#777">시험용: <code>&amp;s=판번호&amp;auto</code> 를 붙이면 그 판이 바로 시작되고 자동으로 진행돼요.</p>
+<p><a href="index.html">게임으로 돌아가기</a></p>
+<script src="content.js"></script>
+<script>
+var h='';[4,6].forEach(function(g){h+='<h2>'+g+'학년 단원</h2><table><tr><th>일</th><th>단원</th><th>낱말·문장·묻고 답하기</th><th>주소</th></tr>';
+ENG_CONTENT['g'+g].forEach(function(u){var qa=u.qa.length;h+='<tr><td>'+u.n+'</td><td>'+u.title+'<br>'+u.titleKo+'</td><td>'+u.words.length+' · '+u.sentences.length+' · '+qa+'</td><td><a href="index.html?g='+g+'&u='+u.n+'">?g='+g+'&amp;u='+u.n+'</a></td></tr>'});h+='</table>'});
+document.getElementById('links').innerHTML=h;
+</script></body></html>

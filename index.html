@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>톡톡 영어 식당</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="home" class="screen">
+    <div class="topbar">
+      <button id="hSnd" class="chip">효과음 켬</button>
+      <button id="hVoi" class="chip">음성 켬</button>
+      <span class="sp"></span>
+      <button id="hShop" class="chip gold">식당 꾸미기 · <b id="hCoins">0</b></button>
+    </div>
+    <canvas id="hcv"></canvas>
+    <div class="sign"><span>톡톡</span> 영어 식당</div>
+    <div class="seg"><button data-g="4">4학년</button><button data-g="6">6학년</button></div>
+    <div id="units"></div>
+    <div id="dayp"></div>
+    <div class="corner"><a href="teacher.html">선생님</a><a href="https://emelmusekor.github.io/play/">다른 게임</a></div>
+  </section>
+
+  <section id="play" class="screen hidden">
+    <div id="hud">
+      <div id="hTitle"></div>
+      <div id="hProg"></div>
+      <div id="hHearts"></div>
+      <div id="hCoin"><i class="coin"></i><b id="pCoins">0</b></div>
+      <button id="bPause" class="chip">멈춤</button>
+    </div>
+    <div id="stage"><canvas id="cv"></canvas><div id="banner"></div><div id="toast"></div><div id="flash"></div></div>
+    <div id="panel">
+      <div id="prm"><button id="spk" aria-label="다시 듣기">&#128266;</button><div id="prmw"><div id="prmt"></div><div id="prmk"></div></div></div>
+      <div id="opts"></div>
+    </div>
+  </section>
+
+  <section id="result" class="screen hidden"></section>
+
+  <section id="shop" class="screen hidden">
+    <div class="topbar"><button id="sBack" class="chip">돌아가기</button><span class="sp"></span><span class="chip gold">코인 <b id="sCoins">0</b></span></div>
+    <canvas id="scv"></canvas>
+    <div class="seg"><button data-t="decor" class="on">식당 꾸미기</button><button data-t="menu">메뉴 열기</button></div>
+    <div id="shopList"></div>
+  </section>
+
+  <div id="pause" class="overlay hidden">
+    <div class="card">
+      <h2>잠깐 쉬어요</h2>
+      <button id="pGo" class="big">계속하기</button>
+      <button id="pSnd" class="chip">효과음 켬</button>
+      <button id="pVoi" class="chip">음성 켬</button>
+      <button id="pHome" class="chip">처음으로</button>
+    </div>
+  </div>
+</div>
+<script src="content.js"></script>
+<script src="items.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
