@@ -151,9 +151,9 @@
     o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.02);
   }
   const SFX = {
-    ding: function () { tone(880, 0.15, 'sine', 0.14); tone(1320, 0.25, 'sine', 0.12, 0.1); },
+    ding: function () { const m = Math.pow(1.0595, Math.min(8, Math.max(0, (G ? G.combo : 0) - 1))); tone(880 * m, 0.15, 'sine', 0.14); tone(1320 * m, 0.25, 'sine', 0.12, 0.1); },
     coin: function () { tone(1200, 0.08, 'square', 0.05); tone(1800, 0.18, 'square', 0.05, 0.07); },
-    bad: function () { tone(240, 0.3, 'sawtooth', 0.09, 0, 110); },
+    bad: function () { tone(240, 0.3, 'sawtooth', 0.09, 0, 110); tone(160, 0.22, 'square', 0.06, 0.12, 90); },
     door: function () { tone(660, 0.12, 'triangle', 0.09); tone(880, 0.18, 'triangle', 0.09, 0.1); },
     win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.28, 'triangle', 0.12, i * 0.12); }); },
     lose: function () { [392, 330, 262].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.12, i * 0.18); }); },
@@ -566,6 +566,7 @@
   function loseHeart(c, why) {
     const q = c.q; if (why === 'late') G.lateN = (G.lateN || 0) + 1;
     if (!c.redo) {
+      if (G.combo >= 3) particles(c, '콤보 끊김', '#868e96', 0);
       G.hearts--; G.lost++; G.combo = 0; G.missed.set(q.keys[0], q.item); G.missL.push({ en: q.answerEn, ko: q.answerKo });
       G.shake = 0.35; const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     }
@@ -600,7 +601,10 @@
   function esc(s) { return String(s).replace(/[&<>]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]; }); }
 
   /* 입자 */
-  function particles(c, txt, col, dy) { G.parts.push({ type: 'text', x: c.x, y: c.y - 190 * c.s - (dy || 0), vy: -40, life: 1.3, max: 1.3, txt: txt, col: col }); }
+  function particles(c, txt, col, dy) {
+    let up = dy || 0; G.parts.forEach(function (p) { if (p.type === 'text' && Math.abs(p.x - c.x) < 90 && p.max - p.life < 0.9) up += 30; });
+    G.parts.push({ type: 'text', x: c.x, y: c.y - 190 * c.s - up, vy: -40, life: 1.3, max: 1.3, txt: txt, col: col, big: /^콤보/.test(txt) ? Math.min(14, 2 * (G.combo - 2)) : 0 });
+  }
   function pHeart(c) { G.parts.push({ type: 'heart', x: c.x + (rnd() - 0.5) * 60, y: c.y - 150 * c.s, vx: (rnd() - 0.5) * 60, vy: -60 - rnd() * 60, life: 1.1, max: 1.1 }); }
   function confetti() {
     const W = L.W, cl = ['#ff6b6b', '#ffd43b', '#4dabf7', '#51cf66', '#f783ac', '#ffa94d'];
@@ -817,7 +821,7 @@
     G.parts.forEach(function (p) {
       const a = Math.max(0, Math.min(1, p.life / p.max * 1.5));
       c.globalAlpha = a;
-      if (p.type === 'text') { c.font = '800 24px ' + A.FONT; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(p.txt, p.x, p.y); c.fillStyle = p.col; c.fillText(p.txt, p.x, p.y); }
+      if (p.type === 'text') { const age = p.max - p.life, pop = age < 0.18 ? 1.5 - age / 0.18 * 0.5 : 1; c.font = '800 ' + Math.round((24 + (p.big || 0)) * pop) + 'px ' + A.FONT; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(p.txt, p.x, p.y); c.fillStyle = p.col; c.fillText(p.txt, p.x, p.y); }
       else if (p.type === 'conf') { c.save(); c.translate(p.x, p.y); c.rotate(p.r + p.life * 6); c.fillStyle = p.col; c.fillRect(-5, -3, 10, 6); c.restore(); }
       else if (p.type === 'heart') { c.font = '22px ' + A.FONT; c.textAlign = 'center'; c.fillStyle = '#ff5c7a'; c.fillText('♥', p.x, p.y); }
       else { c.beginPath(); c.arc(p.x, p.y, 6 + (1 - a) * 8, 0, 7); c.fillStyle = 'rgba(255,90,90,.6)'; c.fill(); }
