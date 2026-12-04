@@ -120,3 +120,56 @@ button{font:inherit;font-weight:800;color:#4a2c2a;cursor:pointer}
 .rvb i{display:block;font-style:normal;font-weight:700;font-size:12px;color:#7a5a48}
 .rvb:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a29}
 @media (max-height:780px){.sign{font-size:24px;padding:4px 22px;margin-bottom:4px}.seg{margin:2px 0 4px}.seg button{padding:6px 20px}.tile{min-height:60px}#dayp{margin:6px 0 4px;padding:8px 10px}.sbtn{padding:6px 10px}.grp{margin-top:4px}.topbar{padding:4px 10px}}
+
+/* 40분판: 학년별 세계·새 판 종류 */
+body[data-w="6"] #home,body[data-w="6"] #shop{background:linear-gradient(#26375e,#5a6fa0)}
+body[data-w="6"] .sign{background:repeating-linear-gradient(90deg,#17a589 0 24px,#fff 24px 48px)}
+body[data-w="4"] .sign{background:repeating-linear-gradient(90deg,#40c9a2 0 24px,#fff 24px 48px)}
+.sign small{display:block;font-size:12px;letter-spacing:1px;color:#5b3a29;text-shadow:none;margin-top:-2px}
+#dayp .wd{font-size:12px;background:#2bb3a3;color:#fff;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:middle}
+body[data-w="6"] #dayp .wd{background:#3b5280}
+.grp h4{background:#2bb3a3}
+.grp.z2 h4{background:#f59f00}.grp.z3 h4{background:#e8590c}.grp.z4 h4{background:#5f3dc4}.grp.z5 h4{background:#212529}
+.grp .lk{font-size:13px;color:#7a5a48;padding:2px 4px}
+.shifts{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.sbtn{padding:5px 8px;gap:6px;min-height:52px}
+.sbtn .ic{font-size:22px;flex:none}
+.sbtn .nm{flex:1;min-width:0;font-size:14px;line-height:1.15}
+.sbtn .st{font-size:15px;letter-spacing:0}
+#slots{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 2px}
+#slots:empty{display:none}
+.sl{min-width:30px;height:38px;padding:0 6px;border:3px dashed #b08968;border-radius:9px;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+.sl.on{border:3px solid #2b8a3e;background:#d3f9d8}
+.sl.on.bad{border-color:#c92a2a;background:#ffe3e3}
+.sl.cur{border-color:#ff7a59;background:#fff4e6}
+#opts.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#opts.chips .opt{min-width:56px;font-size:clamp(20px,4vw,26px);padding:8px 12px}
+.opt.used{visibility:hidden}
+#opts.emo .opt .t{font-size:clamp(30px,6vw,42px);line-height:1.1}
+#opts.emo .opt{display:flex;align-items:center;justify-content:center;gap:6px}
+#opts.lines .opt{text-align:left;font-size:clamp(14px,2.3vw,17px)}
+#opts.lines .opt .t{white-space:pre-line}
+.opt .t{pointer-events:none}
+.opt.gone{opacity:.25;pointer-events:none}
+#hint{width:52px;height:48px;border-radius:14px;border:3px solid #5b3a29;background:#ffe066;font-size:20px;flex:none;box-shadow:0 3px 0 #5b3a29;margin-left:auto}
+#hint b{font-size:13px;margin-left:1px}
+.cardhead{grid-column:1/-1;font-size:16px;text-align:center;padding:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;grid-column:1/-1}
+.cd{border:3px solid #5b3a29;border-radius:14px;background:#fff;text-align:center;padding:4px;box-shadow:0 3px 0 #5b3a29}
+.cd canvas{width:84px;height:105px}
+.cd small{display:block;font-size:11px;color:#7a5a48}
+.cd.lock{background:#e9e4da}
+.lv{font-size:12px;color:#e8590c;letter-spacing:2px}
+.cardnew{color:#2b8a3e;font-weight:800}
+#shop .seg{flex-wrap:wrap;justify-content:center}
+#shop .seg button{padding:8px 14px;min-height:44px}
+#signSub{margin:-2px 0 4px;font-size:12px;background:#fff;border:3px solid #5b3a29;border-radius:99px;padding:1px 14px;flex:none}
+body[data-w="6"] #signSub{background:#ffd43b}
+#units{grid-template-columns:repeat(6,1fr);gap:6px}
+.tile{min-height:44px;padding:6px 2px}
+.tile .n{font-size:16px}
+.tile .md{font-size:13px;right:2px;top:0}
+.sbtn small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shifts{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+#dayp{margin:6px 0 4px}
+.sbtn{width:100%}
