@@ -65,12 +65,15 @@
     { id: 'pizza', n: '피자', c: 300 }, { id: 'salad', n: '샐러드', c: 420 }, { id: 'cake', n: '케이크', c: 560 }, { id: 'icecream', n: '아이스크림', c: 720 }
   ];
   const MENU_T = { 4: [{ id: 'tteok', n: '떡볶이', c: 90 }, { id: 'gimbap', n: '김밥', c: 160 }, { id: 'odeng', n: '어묵', c: 240 }, { id: 'taiyaki', n: '붕어빵', c: 340 }], 6: [{ id: 'taco', n: '타코', c: 90 }, { id: 'ramen', n: '라멘', c: 160 }, { id: 'sushi', n: '초밥', c: 240 }, { id: 'crepe', n: '크레이프', c: 340 }] };
+  // 한 판에 코인이 400 안팎 쌓여서 가게가 금방 다 채워졌다 → 값을 올려 여러 단원에 걸쳐 모으게
+  const PRICE_X = 2.5;
+  (function () { const done = []; [DECOR, DECOR_T[4], DECOR_T[6], MENUS, MENU_T[4], MENU_T[6]].forEach(function (a) { a.forEach(function (x) { if (done.indexOf(x) < 0) { done.push(x); x.c = Math.round(x.c * PRICE_X / 10) * 10; } }); }); })();
   const ALLMENU = MENUS.concat(MENU_T[4], MENU_T[6]);
   const ALLDECOR = DECOR.concat(DECOR_T[4], DECOR_T[6]);
   if (DECOR_ALL) { ALLDECOR.forEach(function (x) { S.own[x.id] = 1; }); ALLMENU.forEach(function (x) { S.menu[x.id] = 1; }); }
   const UP = {
-    timer: { n: { 4: '모래시계', 6: '여행 시계' }, sub: function (l) { return '손님이 ' + (7 * l) + '% 더 기다려요'; }, cost: [120, 260, 450] },
-    helper: { n: { 4: '다람쥐 도우미', 6: '로봇 가이드' }, sub: function (l) { return '판마다 힌트 ' + l + '번'; }, cost: [150, 300, 520] }
+    timer: { n: { 4: '모래시계', 6: '여행 시계' }, sub: function (l) { return '손님이 ' + (7 * l) + '% 더 기다려요'; }, cost: [300, 650, 1100] },
+    helper: { n: { 4: '다람쥐 도우미', 6: '로봇 가이드' }, sub: function (l) { return '판마다 힌트 ' + l + '번'; }, cost: [380, 750, 1300] }
   };
   const WORLD = { 4: '동물 분식집', 6: '세계 푸드 트럭' };
 
@@ -207,7 +210,7 @@
   function drawIdle(cv, t, o) {
     const L = fit(cv, 430, 200, o.K), c = L.c, W = L.W, H = L.H, CT = H - (o.ct || 118), ds = designs(S.grade);
     c.clearRect(0, 0, W, H);
-    A.drawBack(c, W, H, t, S.own, S.grade);
+    A.drawBack(c, W, H, t, S.own, S.grade, unlocked());
     const xs = [W / 2 - o.sp, W / 2, W / 2 + o.sp];
     [0, 1, 2].forEach(function (i) {
       const d = ds[(o.off + i * 3) % ds.length];
@@ -222,6 +225,7 @@
   function renderHome() {
     syncSwitches();
     $('#hCoins').textContent = S.coins;
+    { const ng = nextGoal(); $('#hShop').classList.toggle('pulse', !!ng && S.coins >= ng.c); }
     document.querySelectorAll('.seg button[data-g]').forEach(function (b) { b.classList.toggle('on', +b.dataset.g === S.grade); });
     const g = S.grade, box = $('#units'); box.innerHTML = '';
     $('#signSub').textContent = WORLD[g];
@@ -234,6 +238,15 @@
     });
     renderDay();
   }
+  function nextGoal() {
+    const g = S.grade, c = [];
+    (shopDecor(g)).forEach(function (x) { if (!S.own[x.id]) c.push({ n: x.n, c: x.c }); });
+    (MENU_T[g].concat(MENUS)).forEach(function (x) { if (!S.menu[x.id]) c.push({ n: x.n, c: x.c }); });
+    ['timer', 'helper'].forEach(function (k) { const lv = S.up[k]; if (lv < 3) c.push({ n: UP[k].n[g] + ' ' + (lv + 1) + '단계', c: UP[k].cost[lv] }); });
+    c.sort(function (a, b) { return a.c - b.c; });
+    return c[0] || null;
+  }
+  function shopDecor(g) { return DECOR_T[g].concat(DECOR); }
   function starStr(n) { return '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>'; }
   function renderDay() {
     const g = S.grade, u = S.unit, un = pool(g).units[u - 1], st = stars(g, u), box = $('#dayp'), rd = RD[g];
@@ -255,7 +268,7 @@
       h += '</div></div>';
     }
     box.innerHTML = h;
-    box.querySelectorAll('.sbtn:not(.lock)').forEach(function (b) { b.onclick = function () { ac(); startShift(g, u, +b.dataset.s); }; });
+    box.querySelectorAll('.sbtn:not(.lock)').forEach(function (b) { b.onclick = function () { ac(); prepAsk(g, u, +b.dataset.s); }; });
     if (nextI >= 0) { const nb = box.querySelector('.sbtn.next'); if (nb && !renderDay._once) { renderDay._once = 1; } }
   }
   function sbtn(s, n, next, best, lock) {
@@ -273,7 +286,29 @@
   const rnd = Math.random;
   function lerp(a, b, t) { return a + (b - a) * t; }
 
-  function startShift(g, u, s) {
+  /* ---------- 영업 준비(판마다 고르기) ---------- */
+  const PREP = [
+    { ic: '🐢', n: '느긋하게', sub: '손님이 오래 기다려요', sub2: '코인은 조금', pat: 1.25, coin: 0.8, sp: 1.2 },
+    { ic: '🍳', n: '보통', sub: '늘 하던 대로', sub2: '', pat: 1, coin: 1, sp: 1 },
+    { ic: '🚀', n: '바쁘게', sub: '손님이 빨리 와요', sub2: '코인 1.5배!', pat: 0.88, coin: 1.5, sp: 0.75 }
+  ];
+  let PREP_LAST = 1, prepGo = null;
+  function prepAsk(g, u, s) {
+    if (AUTO) { startShift(g, u, s); return; }
+    const box = $('#prepOpts'); box.innerHTML = '';
+    PREP.forEach(function (p, i) {
+      const b = document.createElement('button'); b.className = 'pp' + (i === PREP_LAST ? ' last' : '') + (i === 2 ? ' hot' : '');
+      b.innerHTML = '<span class="pi">' + p.ic + '</span><b>' + p.n + '</b><small>' + p.sub + '</small><small class="c">' + (p.sub2 || '&nbsp;') + '</small>';
+      b.onclick = function () { prepClose(); startShift(g, u, s, i); };
+      box.appendChild(b);
+    });
+    $('#prep').classList.remove('hidden'); prepGo = function (i) { prepClose(); startShift(g, u, s, i); };
+  }
+  function prepClose() { $('#prep').classList.add('hidden'); prepGo = null; }
+  $('#prepX').onclick = prepClose;
+
+  function startShift(g, u, s, pi) {
+    pi = (pi === 0 || pi === 2) ? pi : 1; PREP_LAST = pi;
     stopSay();
     S.grade = g; S.unit = u; save();
     try { CL.begin(); } catch (e) { }
@@ -286,10 +321,10 @@
       running: true, g: g, u: u, s: s, d: d, P: P, units: units, hide: hide, hearts: maxH, maxH: maxH, lost: 0, earned: 0, handled: 0, spawned: 0, total: d.endless ? 99999 : d.N + (d.boss ? 1 : 0),
       custs: [], queue: [], seats: [null, null, null], t: 0, spawnT: 0.6, missed: new Map(), newKeys: 0, combo: 0, phase: 'main', sel: null, parts: [], decks: {},
       shake: 0, bell: 0, redoList: [], ending: 0, fail: false, missL: [], k: d.k || 4, pk: pk, bot: 0, redoN: 0, served: 0, okN: 0, hints: pk.hints + (help ? 1 : 0), help: help, fkey: fkey, newCards: [], swarmDone: false, bossDone: false,
-      pat: ((g === 4 ? 21 : 18) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat * (help ? 1.15 : 1)
+      pat: ((g === 4 ? 21 : 18) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat * (help ? 1.15 : 1) * PREP[pi].pat, pi: pi, pcoin: PREP[pi].coin, psp: PREP[pi].sp
     };
     if (!d.endless && d.kinds.length === 1 && !d.boss) { const dn = deck(d.kinds[0]).length; if (dn && dn * 3 < d.N) G.total = Math.max(12, dn * 3); }
-    $('#hTitle').textContent = u + '일차 · ' + d.name;
+    $('#hTitle').textContent = u + '일차 · ' + d.name + (pi !== 1 ? ' ' + PREP[pi].ic : '');
     buildHearts(); hud();
     show('play'); $('#pause').classList.add('hidden');
     $('#toast').innerHTML = '';
@@ -481,7 +516,7 @@
     if (c.vip) coins *= 2; if (c.gold) coins *= 3;
     if (G.d.fest) coins = Math.round(coins * 1.5);
     if (c.boss) coins = Math.round(coins * (c.bossBad ? 1.5 : 4));
-    coins = Math.round(coins * G.pk.coin);
+    coins = Math.round(coins * G.pk.coin * G.pcoin);
     if (c.redo) coins = Math.round(coins * 0.6);
     S.coins += coins; G.earned += coins;
     const mn = unlocked(); c.dish = { id: mn[Math.floor(rnd() * mn.length)] };
@@ -565,7 +600,7 @@
             if (!waiting()) { G.spawned++; banner('음식 평론가가 왔어요!'); sfx('gold'); spawn(nextItem(), false, { boss: bossStages() }); }
           } else {
             G.spawned++; spawn(nextItem(), false);
-            const f = d.endless ? Math.min(1, G.served / 30) : G.spawned / G.total; G.spawnT = lerp(d.int[0], d.int[1], f) * (0.85 + rnd() * 0.3);
+            const f = d.endless ? Math.min(1, G.served / 30) : G.spawned / G.total; G.spawnT = lerp(d.int[0], d.int[1], f) * (0.85 + rnd() * 0.3) * G.psp;
           }
         }
       } else if (!active()) startRedo();
@@ -630,6 +665,8 @@
     h += '<div class="rline">이 단원 익힌 표현 🌟 ' + m[0] + '/' + m[1] + '</div>';
     if (G.d.endless) h += '<div class="rline">내 기록 ' + (S.best[G.g + ':' + G.u + ':' + G.s] || 0) + '명' + (rec ? ' · 새 기록!' : '') + '</div>';
     if (G.newCards.length) h += '<div class="rline cardnew">새 친구 ' + G.newCards.slice(0, 3).map(function (d) { return esc(d.nm); }).join(', ') + (G.newCards.length > 3 ? ' 외 ' + (G.newCards.length - 3) + '명' : '') + ' · 도감 ' + cardCount(G.g) + '/12</div>';
+    const ng = nextGoal(); let canBuy = false;
+    if (ng) { canBuy = S.coins >= ng.c; h += '<div class="rline goal">' + (canBuy ? '살 수 있어요! ' : '다음 목표 · ') + esc(ng.n) + ' <span class="gb"><i style="width:' + Math.min(100, Math.round(S.coins / ng.c * 100)) + '%"></i></span> 🪙 ' + Math.min(S.coins, ng.c) + '/' + ng.c + '</div>'; }
     if (nw > old) h += '<div class="rline">새 메달 ' + MEDAL[nw] + '</div>';
     if (!wasClear && allClear(G.g, G.u)) h += '<div class="rline">18판 완주! 끝없는 도전이 열렸어요</div>';
     if (G.redoN && !G.fail) h += '<div class="rline">다시 맞힌 손님 칭찬해요! 짝짝짝</div>';
@@ -639,12 +676,12 @@
     h += '<button class="big" id="rAgain">다시 하기</button>';
     const nx = G.s < 18 ? G.s + 1 : (G.s === 18 && allClear(G.g, G.u) ? 19 : (G.s === 19 ? 20 : 0));
     if ((stars || G.d.endless) && nx) h += '<button class="big" id="rNext" style="background:#2bb3a3">다음 판</button>';
-    h += '<button class="chip" id="rShop">식당 꾸미기</button><button class="chip" id="rHome">판 고르기</button></div>';
+    h += '<button class="chip' + (canBuy ? ' gold pulse' : '') + '" id="rShop">식당 꾸미기</button><button class="chip" id="rHome">판 고르기</button></div>';
     r.innerHTML = h;
     const g = G.g, u = G.u, s = G.s;
     r.querySelectorAll('.rvb').forEach(function (b) { b.onclick = function () { ac(); say(ml[+b.dataset.i].en, true); }; });
-    $('#rAgain').onclick = function () { startShift(g, u, s); };
-    if ($('#rNext')) $('#rNext').onclick = function () { startShift(g, u, nx); };
+    $('#rAgain').onclick = function () { prepAsk(g, u, s); };
+    if ($('#rNext')) $('#rNext').onclick = function () { prepAsk(g, u, nx); };
     $('#rShop').onclick = function () { show('shop'); };
     $('#rHome').onclick = function () { show('home'); };
     show('result');
@@ -691,7 +728,7 @@
     c.save();
     if (G.shake > 0) c.translate((rnd() - 0.5) * 8, (rnd() - 0.5) * 6);
     c.clearRect(-10, -10, W + 20, H + 20);
-    A.drawBack(c, W, H, G.t, S.own, G.g);
+    A.drawBack(c, W, H, G.t, S.own, G.g, unlocked());
     if (TINT[G.d.z]) { c.fillStyle = TINT[G.d.z]; c.fillRect(0, 0, W, CT); }
     if (G.d.fest) {
       const fc = ['#ff6b6b', '#ffd43b', '#4dabf7', '#51cf66', '#f783ac'];
@@ -789,6 +826,7 @@
     if (c && c.state === 'wait' && y < L.H - 100) { sfx('pick'); setSel(c, true); }
   });
   document.addEventListener('keydown', function (e) {
+    if (prepGo) { if (/^[1-3]$/.test(e.key)) prepGo(+e.key - 1); else if (e.key === 'Escape') prepClose(); return; }
     if (screen !== 'play' || !G || paused) return; touch();
     if (/^[1-9]$/.test(e.key)) { const b = document.querySelectorAll('#opts .opt')[+e.key - 1]; if (b) b.click(); }
     else if (e.key === ' ') { e.preventDefault(); if (G.sel) say(G.sel.q.say); }

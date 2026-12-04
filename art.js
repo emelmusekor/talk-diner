@@ -165,7 +165,7 @@
     c.restore();
   }
 
-  function drawBack(c, W, H, t, own, w) {
+  function drawBack(c, W, H, t, own, w, menu) {
     own = own || {}; const T = w === 6;
     const CT = H - 118;
     let g = c.createLinearGradient(0, 0, 0, CT);
@@ -193,7 +193,8 @@
     // 메뉴판
     rr(c, W * 0.5 - 52, 52, 104, 70, 8); fs(c, T ? '#16324f' : '#2f4f3a', 4);
     c.font = '800 15px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = T ? '#ffd43b' : '#ffe08a'; c.fillText(T ? 'FOOD TRUCK' : '동물 분식집', W * 0.5, 66);
-    line(c, W * 0.5 - 34, 86, W * 0.5 + 34, 86, '#fff', 3); line(c, W * 0.5 - 34, 100, W * 0.5 + 20, 100, '#fff', 3); line(c, W * 0.5 - 34, 113, W * 0.5 + 6, 113, '#fff', 3);
+    if (menu && menu.length) { menu.slice(0, 6).forEach(function (id, i) { drawDish(c, id, W * 0.5 - 30 + (i % 3) * 30, 98 + (i >> 1 > 0 && i > 2 ? 18 : 0), 0.4); }); }
+    else { line(c, W * 0.5 - 34, 86, W * 0.5 + 34, 86, '#fff', 3); line(c, W * 0.5 - 34, 100, W * 0.5 + 20, 100, '#fff', 3); line(c, W * 0.5 - 34, 113, W * 0.5 + 6, 113, '#fff', 3); }
     if (T) { const fc = ['#e03131', '#4dabf7', '#ffd43b', '#51cf66', '#f783ac', '#fff']; for (let i = 0; i < 16; i++) { const u = (i + 0.5) / 16, x = W * u, y = 34 + Math.sin(u * Math.PI) * 14; c.beginPath(); c.moveTo(x - 7, y); c.lineTo(x + 7, y); c.lineTo(x, y + 14); c.closePath(); fs(c, fc[i % 6], 1.8); } }
     if (own.lantern) { [W * 0.22, W * 0.78].forEach(function (lx) { line(c, lx, 27, lx, 52, OUT, 2); ell(c, lx, 68, 13, 17, '#ff6b6b', 0, 3); line(c, lx - 8, 68, lx + 8, 68, '#c92a2a', 2); rr(c, lx - 6, 50, 12, 5, 2); fs(c, '#ffd43b', 2); line(c, lx, 85, lx, 96, '#ffd43b', 3); }); }
     if (own.pawsign) { const px = W * 0.38, py = 100; circ(c, px, py, 24, '#fff', 4); circ(c, px, py + 5, 8, '#f08a3c', 0); [-9, -3, 3, 9].forEach(function (dx) { circ(c, px + dx, py - 7 - (Math.abs(dx) < 5 ? 3 : 0), 3.6, '#f08a3c', 0); }); }
