@@ -6,6 +6,7 @@
   const qs = new URLSearchParams(location.search);
   const AUTO = qs.has('auto'), AUTOV = qs.get('auto') || '', PACE = parseFloat(qs.get('pace') || 1) || 1;
   const KEY = 'talk-diner:v1';
+  const BASEH = parseInt(qs.get('hp') || 5, 10); // 기본 하트
   const NR = 20; // 판 칸 수(18판 + 끝없는 도전 2판)
 
   /* ---------- 저장 ---------- */
@@ -130,7 +131,7 @@
   const MEDAL = ['', '🥉', '🥈', '🥇'];
   function mastered(g, u) { const un = pool(g).units[u - 1]; let n = 0; un.keys.forEach(function (k) { if (S.done[g][k]) n++; }); return [n, un.keys.size]; }
   function perk() {
-    return { pat: 1 + (S.own.clock ? 0.08 : 0) + (S.own.jar ? 0.08 : 0) + 0.07 * S.up.timer, coin: S.own.neon ? 1.15 : 1, hearts: S.own.bell ? 5 : 4, menuBonus: Math.max(0, Object.keys(S.menu).length - 1), hints: S.up.helper };
+    return { pat: 1 + (S.own.clock ? 0.08 : 0) + (S.own.jar ? 0.08 : 0) + 0.07 * S.up.timer, coin: S.own.neon ? 1.15 : 1, hearts: S.own.bell ? BASEH + 1 : BASEH, menuBonus: Math.max(0, Object.keys(S.menu).length - 1), hints: S.up.helper };
   }
   function cardCount(g) { return designs(g).filter(function (d) { return S.cards[d.id]; }).length; }
   function designs(g) { return A.designs(g); }
@@ -267,6 +268,8 @@
 
   /* ---------- 판 ---------- */
   let G = null, cid = 0, L = null;
+  let NOSND = false; try { NOSND = sessionStorage.getItem('td-nosnd') === '1'; } catch (e) { }
+  const FAILS = {}, HEAL_EVERY = parseInt(qs.get('heal') || 5, 10);
   const rnd = Math.random;
   function lerp(a, b, t) { return a + (b - a) * t; }
 
@@ -276,21 +279,23 @@
     try { CL.begin(); } catch (e) { }
     const P = pool(g), d = RD[g][s - 1], pk = perk();
     const units = d.all ? Array.from({ length: 12 }, function (_, i) { return i + 1; }) : d.prev ? Array.from({ length: u }, function (_, i) { return i + 1; }) : [u];
-    const hide = !!d.hide && S.voi && canSpeak();
-    const maxH = d.hearts ? d.hearts + (pk.hearts - 4) : pk.hearts;
+    const hide = !!d.hide && S.voi && canSpeak() && !NOSND;
+    const fkey = g + ':' + u + ':' + s, help = (FAILS[fkey] || 0) >= 2;
+    const maxH = (d.hearts ? d.hearts + (pk.hearts - BASEH) : pk.hearts) + (help ? 1 : 0);
     G = {
       running: true, g: g, u: u, s: s, d: d, P: P, units: units, hide: hide, hearts: maxH, maxH: maxH, lost: 0, earned: 0, handled: 0, spawned: 0, total: d.endless ? 99999 : d.N + (d.boss ? 1 : 0),
       custs: [], queue: [], seats: [null, null, null], t: 0, spawnT: 0.6, missed: new Map(), newKeys: 0, combo: 0, phase: 'main', sel: null, parts: [], decks: {},
-      shake: 0, bell: 0, redoList: [], ending: 0, fail: false, missL: [], k: d.k || 4, pk: pk, bot: 0, redoN: 0, served: 0, hints: pk.hints, newCards: [], swarmDone: false, bossDone: false,
-      pat: ((g === 4 ? 21 : 18) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat
+      shake: 0, bell: 0, redoList: [], ending: 0, fail: false, missL: [], k: d.k || 4, pk: pk, bot: 0, redoN: 0, served: 0, okN: 0, hints: pk.hints + (help ? 1 : 0), help: help, fkey: fkey, newCards: [], swarmDone: false, bossDone: false,
+      pat: ((g === 4 ? 21 : 18) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat * (help ? 1.15 : 1)
     };
+    if (!d.endless && d.kinds.length === 1 && !d.boss) { const dn = deck(d.kinds[0]).length; if (dn && dn * 3 < d.N) G.total = Math.max(12, dn * 3); }
     $('#hTitle').textContent = u + '일차 · ' + d.name;
     buildHearts(); hud();
     show('play'); $('#pause').classList.add('hidden');
     $('#toast').innerHTML = '';
     renderPanel(); layoutPlay();
     const first = RD[g].findIndex(function (r) { return r.z === d.z; }) === s - 1;
-    banner(first ? ZN[g][d.z - 1] + ' 시작!' : d.fest ? '축제 날! 코인 1.5배' : d.dark ? '정전이에요!' : '영업 시작!'); sfx('door');
+    banner(help ? '다시 도전! 하트와 힌트가 늘었어요' : first ? ZN[g][d.z - 1] + ' 시작!' : d.fest ? '축제 날! 코인 1.5배' : d.dark ? '정전이에요!' : '영업 시작!'); sfx('door');
   }
   function buildHearts() {
     let h = '';
@@ -308,6 +313,8 @@
   /* 문제 뽑기 */
   function deck(mode) {
     const list = []; G.units.forEach(function (n) { (G.P.units[n - 1][mode] || []).forEach(function (it) { list.push(it); }); });
+    // 이 단원 재료가 적으면 앞 단원 것을 복습으로 섞는다
+    if (list.length < 8 && !G.d.all && !G.d.prev) for (let n = G.u - 1; n >= 1 && list.length < 8; n--) (G.P.units[n - 1][mode] || []).forEach(function (it) { list.push(it); });
     const un = I.shuffle(list.filter(function (it) { return !S.done[G.g][it.keys[0]]; }), rnd), dn = I.shuffle(list.filter(function (it) { return S.done[G.g][it.keys[0]]; }), rnd);
     return un.concat(dn);
   }
@@ -360,6 +367,7 @@
     if (!G.sel) setSel(c, true);
   }
   function active() { return G.seats.some(Boolean) || G.queue.length; }
+  function waiting() { return G.queue.length > 0 || G.seats.some(function (c) { return c && c.state === 'wait'; }); }
 
   /* 선택·패널 */
   function setSel(c, speak) { G.sel = c; renderPanel(); if (c && speak) sayPrompt(c); }
@@ -377,14 +385,15 @@
     const c = G && G.sel, op = $('#opts'); op.innerHTML = ''; op.className = '';
     const sl = $('#slots'); sl.innerHTML = '';
     const hb = $('#hint');
-    if (!c) { $('#prmt').textContent = '손님을 기다려요…'; $('#prmk').textContent = ''; $('#spk').style.visibility = 'hidden'; hb.style.display = 'none'; return; }
+    if (!c) { $('#nosnd').style.display = 'none'; $('#prmt').textContent = '손님을 기다려요…'; $('#prmk').textContent = ''; $('#spk').style.visibility = 'hidden'; hb.style.display = 'none'; return; }
     const q = c.q;
     $('#spk').style.visibility = q.say ? 'visible' : 'hidden';
     const hid = G.hide && q.say;
+    $('#nosnd').style.display = hid ? '' : 'none';
     if (hid) { $('#prmt').textContent = '🔊 눌러서 다시 들어요'; $('#prmk').textContent = MODE_LABEL[q.mode]; }
     else if (q.mode === 'I' || q.mode === 'J') { $('#prmt').textContent = q.prompt; $('#prmk').textContent = ''; }
     else if (q.mode === 'C') { $('#prmt').textContent = q.prompt + (q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = MODE_LABEL.C; }
-    else { $('#prmt').textContent = q.prompt; $('#prmk').textContent = MODE_LABEL[q.mode] + (q.promptKo && q.mode !== 'D' ? ' · ' + q.promptKo : ''); }
+    else { $('#prmt').textContent = q.prompt; $('#prmk').textContent = MODE_LABEL[q.mode] + (q.promptKo && q.mode !== 'D' && ((q.mode !== 'A' && q.mode !== 'B') || G.help) ? ' · ' + q.promptKo : ''); }
     hb.style.display = G.hints > 0 ? '' : 'none'; $('#hintN').textContent = G.hints;
     if (q.type === 'build') {
       op.className = 'chips'; sl.innerHTML = slotsHtml(c);
@@ -402,12 +411,13 @@
       op.appendChild(b);
     });
   }
+  $('#nosnd').onclick = function () { touch(); NOSND = true; try { sessionStorage.setItem('td-nosnd', '1'); } catch (e) { } if (G) { G.hide = false; renderPanel(); } };
   $('#spk').onclick = function () { touch(); ac(); if (G && G.sel) say(G.sel.q.say); };
   $('#hint').onclick = function () {
     touch(); ac(); const c = G && G.sel; if (!c || c.state !== 'wait' || G.hints <= 0 || G.ending) return;
     const q = c.q;
     if (q.type === 'build') {
-      const i = q.parts.findIndex(function (p, k) { return !c.used[k] && p === q.target[c.bi]; }); if (i < 0) return;
+      const i = q.parts.findIndex(function (p, k) { return !c.used[k] && partOK(q, k, c.bi); }); if (i < 0) return;
       G.hints--; sfx('gold'); tapPart(i, null, true); return;
     }
     const w = q.opts.filter(function (o) { return !o.ok && !o.gone; }); if (w.length < 2) return;
@@ -424,11 +434,12 @@
     resolve(c, ok, 'wrong');
     if (!c.boss) fbShow(q, i);
   }
+  function partOK(q, i, bi) { return q.tdisp ? q.disp[i] === q.tdisp[bi] : q.parts[i] === q.target[bi]; }
   function tapPart(i, btn, free) {
     const c = G && G.sel; if (!c || c.state !== 'wait' || c.seat < 0 || G.ending || c.q.type !== 'build' || c.used[i]) return;
     touch(); ac();
     const q = c.q;
-    if (q.parts[i] === q.target[c.bi]) {
+    if (partOK(q, i, c.bi)) {
       c.used[i] = 1; c.bi++; sfx('pick');
       if (c.bi >= q.target.length) { resolve(c, true, 'wrong'); if (!c.boss) fbBuild(c); }
       else { $('#slots').innerHTML = slotsHtml(c); const bs = $('#opts').children[i]; if (bs) bs.classList.add('used'); }
@@ -451,7 +462,7 @@
         const b = document.createElement('button'); b.className = 'opt fb' + (o.ok ? ' yes' : (k === i ? ' no' : '')) + (o.gone ? ' gone' : '');
         b.innerHTML = '<span class="k">' + (k + 1) + '</span>'; const sp = document.createElement('span'); sp.className = 't'; sp.textContent = o.t; b.appendChild(sp); op.appendChild(b);
       });
-      $('#prmt').textContent = q.prompt + (q.mode === 'C' && q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = q.mode === 'D' ? q.promptKo : '';
+      $('#prmt').textContent = q.prompt + (q.mode === 'C' && q.emoji ? ' ' + q.emoji : ''); $('#prmk').textContent = (q.mode === 'D' || q.mode === 'A' || q.mode === 'B') ? q.promptKo : '';
     } catch (e) { }
   }
   function markDone(q) {
@@ -478,6 +489,7 @@
     if (!c.redo) { G.handled++; G.served++; giveCard(c); }
     if (S.own.bell) G.bell = 0.6;
     if (!c.redo && !c.boss && G.combo > 0 && G.combo % 5 === 0 && G.hearts < G.maxH) { G.hearts++; particles(c, '하트 +1', '#e03131', 52); }
+    else if (!c.redo && !c.boss && !G.d.endless && ++G.okN % (G.d.z <= 1 ? HEAL_EVERY - 2 : G.d.z === 2 ? HEAL_EVERY - 1 : HEAL_EVERY) === 0 && G.hearts < G.maxH) { G.hearts++; particles(c, '하트 +1', '#e03131', 52); }
     particles(c, '+' + coins, c.gold || c.vip || c.boss ? '#e8590c' : '#b8860b'); for (let i = 0; i < (c.gold || c.boss ? 12 : 6); i++) pHeart(c);
     sfx(c.gold || c.boss ? 'gold' : 'ding'); setTimeout(function () { sfx('coin'); }, 120);
     if (G.combo >= 3) { c.combo = G.combo; particles(c, '콤보 ' + G.combo, '#e8590c', 26); }
@@ -486,7 +498,7 @@
     if (c.boss && !c.bossBad) toast('평론가가 별 다섯 개를 줬어요! ⭐', 'good');
     G.sel = null; hud(); autoSelLater();
   }
-  function autoSelLater(ms) { renderPanel(); setTimeout(function () { if (G && !G.sel && !G.ending) autoSel(); }, ms || 350); }
+  function autoSelLater(ms) { renderPanel(); if (G) G.selT = (ms || 350) / 1000; }
   function loseHeart(c, why) {
     const q = c.q; if (why === 'late') G.lateN = (G.lateN || 0) + 1;
     if (!c.redo) {
@@ -535,13 +547,14 @@
   }
   function update(dt) {
     const idleTh = G.sel && G.sel.q.extraT > 0 ? 10 : 8;
+    if (G.selT > 0) { G.selT -= dt; if (G.selT <= 0 && !G.sel && !G.ending) autoSel(); }
     G.t += dt; G.idle = (G.idle || 0) + dt; if (G.bell > 0) G.bell -= dt; if (G.shake > 0) G.shake -= dt;
     const d = G.d;
     if (G.ending) { G.ending -= dt; if (G.ending <= 0) finish(); }
     else if (G.phase === 'main') {
       if (G.spawned < G.total) {
-        G.spawnT -= dt;
-        if (!active() && G.spawnT > 0.8) G.spawnT = 0.8;
+        G.spawnT -= dt * (G.idle > idleTh ? 2 : 1);
+        if (!waiting() && G.spawnT > 0.6) G.spawnT = 0.6;
         const regular = d.boss ? G.total - 1 : G.total;
         if (d.swarm && !G.swarmDone && G.spawned >= Math.floor(regular * 0.5) && G.spawned < regular - 3) {
           G.swarmDone = true; banner('단체 손님이 몰려와요!'); sfx('gold');
@@ -549,7 +562,7 @@
           G.spawnT = 5;
         } else if (G.spawnT <= 0 && G.queue.length < 4) {
           if (d.boss && G.spawned === G.total - 1) {
-            if (!active()) { G.spawned++; banner('음식 평론가가 왔어요!'); sfx('gold'); spawn(nextItem(), false, { boss: bossStages() }); }
+            if (!waiting()) { G.spawned++; banner('음식 평론가가 왔어요!'); sfx('gold'); spawn(nextItem(), false, { boss: bossStages() }); }
           } else {
             G.spawned++; spawn(nextItem(), false);
             const f = d.endless ? Math.min(1, G.served / 30) : G.spawned / G.total; G.spawnT = lerp(d.int[0], d.int[1], f) * (0.85 + rnd() * 0.3);
@@ -568,7 +581,7 @@
     for (let k = G.custs.length - 1; k >= 0; k--) {
       const c = G.custs[k];
       if (c.state === 'wait') {
-        c.pat -= dt * (c.seat >= 0 ? 1 : 0.55) * (G.idle > idleTh ? 3.5 : 1);
+        c.pat -= dt * (c.seat >= 0 ? 1 : 0.55) * (G.idle > idleTh ? 6 : 1);
         if (c.pat <= 0 && !G.ending) lateOne(c);
       } else if (!c.out) {
         c.hold -= dt;
@@ -601,6 +614,7 @@
     if (!S.p2[G.g][G.u]) S.p2[G.g][G.u] = new Array(NR).fill(0);
     if (!S.att[G.g][G.u]) S.att[G.g][G.u] = new Array(NR).fill(0);
     S.att[G.g][G.u][G.s - 1] = 1;
+    FAILS[G.fkey] = G.fail ? (FAILS[G.fkey] || 0) + 1 : 0;
     S.p2[G.g][G.u][G.s - 1] = Math.max(S.p2[G.g][G.u][G.s - 1] || 0, stars);
     let rec = false;
     if (G.d.endless) { const bk = G.g + ':' + G.u + ':' + G.s; if (G.served > (S.best[bk] || 0)) { S.best[bk] = G.served; rec = G.served > 0; } }
@@ -642,17 +656,19 @@
   function bot(dt) {
     G.bot -= dt; if (G.bot > 0) return;
     const c = G.sel; if (!c || c.state !== 'wait') { G.bot = 0.2; return; }
-    const acc = AUTOV === 'bad' ? 0.1 : parseFloat(qs.get('acc') || 0.9);
+    const mid = AUTOV === 'mid';
+    const acc = AUTOV === 'bad' ? 0.1 : parseFloat(qs.get('acc') || (mid ? 0.75 : 0.9));
+    if (mid && G.botC !== c) { G.botC = c; G.bot = (c.q.type === 'build' ? 2.2 : 2.2 + 0.1 * Math.min(40, String(c.q.prompt).length)) * (0.8 + rnd() * 0.5) * PACE; return; }
     let ok = rnd() < acc;
     if (c.q.type === 'build') {
       ok = AUTOV === 'bad' ? ok : rnd() < 1 - (1 - acc) / Math.max(3, c.q.target.length);
-      G.bot = (0.25 + rnd() * 0.2) * PACE;
+      G.bot = (mid ? 0.9 + rnd() * 0.5 : 0.25 + rnd() * 0.2) * PACE;
       const want = c.q.target[c.bi];
       let idx = c.q.parts.findIndex(function (p, i) { return !c.used[i] && (ok ? p === want : p !== want); });
       if (idx < 0) idx = c.q.parts.findIndex(function (p, i) { return !c.used[i]; });
       tapPart(idx, null); return;
     }
-    G.bot = (0.9 + rnd() * 0.8) * PACE;
+    G.bot = (mid ? 0.5 : 0.9 + rnd() * 0.8) * PACE;
     const idx = c.q.opts.findIndex(function (o) { return o.ok === ok; });
     answer(idx < 0 ? 0 : idx, null);
   }
@@ -702,6 +718,7 @@
     });
     const dishes = [0, 1, 2].map(function (i) { const u = G.seats[i]; return u && u.state === 'happy' ? u.dish : null; });
     A.drawCounter(c, W, H, G.t, S.own, [0, 1, 2].map(function (i) { return (i + 0.5) * sw; }), dishes, G.bell, G.g);
+    drawStaff(c, W, H, G.t);
     // 선택 표시
     if (G.sel && G.sel.seat >= 0) { c.beginPath(); c.ellipse((G.sel.seat + 0.5) * sw, CT + 8, 40 + Math.sin(G.t * 6) * 3, 9, 0, 0, 7); c.lineWidth = 4; c.strokeStyle = '#ff7a59'; c.stroke(); }
     // 정전: 어둠 + 고른 손님 둘레만 밝게
@@ -732,6 +749,18 @@
       c.globalAlpha = 1;
     });
     if (G.phase === 'main' && G.queue.length) { c.font = '800 13px ' + A.FONT; c.fillStyle = '#fff'; c.textAlign = 'right'; c.fillText('줄 ' + G.queue.length + '명', W - 8, H - 64); }
+    c.restore();
+  }
+  function drawStaff(c, W, H, t) {
+    const g = S.grade, a = [];
+    if (S.up.helper > 0) a.push({ e: g === 4 ? '🐿️' : '🤖', l: S.up.helper });
+    if (S.up.timer > 0) a.push({ e: g === 4 ? '⏳' : '🧭', l: S.up.timer });
+    c.save();
+    a.forEach(function (o, i) {
+      const x = 36 + i * 52, y = H - 46 + Math.sin(t * 3 + i) * 2;
+      c.font = '34px ' + A.FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(o.e, x, y);
+      c.font = '800 12px ' + A.FONT; c.fillStyle = '#fff'; c.fillText('●'.repeat(o.l), x, y + 24);
+    });
     c.restore();
   }
   let last = 0;

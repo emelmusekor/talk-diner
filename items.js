@@ -68,6 +68,9 @@
     return out;
   }
 
+  // 그림(이모지)만으로 뜻이 잘 안 가려지는 낱말: 그림 고르기 판(D)과 그림 보기 자리에서 뺀다
+  const DAMB = new Set(['great', 'good', 'afternoon', 'dinner', 'doll', 'read', 'reading', 'hairpin', 'sweater', 'farmer', 'cook',
+    'runny nose', 'stomachache', 'headache', 'stairs', 'paper', 'upset', 'walk', 'drawing', 'bigger', 'heavier', 'stronger', 'cheap', 'easy', 'fun', 'okay', 'play']);
   const ALPHA = /^[A-Za-z]+$/;
   const VOW = 'aeiou', CON = 'bcdfghjklmnpqrstvwxyz';
   function tokensOf(en) { return en.split(' ').filter(Boolean); }
@@ -113,7 +116,7 @@
         const it = Object.assign({ mode: 'C' }, base);
         un.C.push(it); un.Cw.push(it); allW.push(it);
         un.F.push(Object.assign({ mode: 'F' }, base)); allWords.push(it);
-        if (w.emoji) { un.D.push(Object.assign({ mode: 'D' }, base)); allWE.push(it); }
+        if (w.emoji && !DAMB.has(w.en)) { un.D.push(Object.assign({ mode: 'D' }, base)); allWE.push(it); }
         if (ALPHA.test(w.en) && w.en.length >= 3) {
           un.M.push(Object.assign({ mode: 'M' }, base));
           if (w.en.length >= 4) un.N.push(Object.assign({ mode: 'N' }, base));
@@ -168,8 +171,9 @@
       return norm(e.en) !== norm(it.en) && !koOverlap(e.ko, it.ko);
     }), function (e) { return norm(e.en); });
   }
+  const COLORS = new Set(['yellow', 'red', 'blue', 'black']);
   function candD(P, it) {
-    return uniqBy(P.allWE.filter(function (e) { return e.emoji !== it.emoji && norm(e.en) !== norm(it.en) && !koOverlap(e.ko, it.ko); }), function (e) { return e.emoji; });
+    return uniqBy(P.allWE.filter(function (e) { return (!COLORS.has(it.en) || COLORS.has(e.en)) && e.emoji !== it.emoji && norm(e.en) !== norm(it.en) && !koOverlap(e.ko, it.ko); }), function (e) { return e.emoji; });
   }
   function candF(P, it) {
     return uniqBy(P.allW.filter(function (e) { return norm(e.en) !== norm(it.en) && e.ko !== it.ko && !koOverlap(e.ko, it.ko); }), function (e) { return e.ko; });
@@ -186,7 +190,8 @@
     for (let i = 0; i < 12 && arr.length > 1 && r.join('|') === arr.join('|') && new Set(arr).size > 1; i++) r = shuffle(arr, rnd);
     return r;
   }
-  function dispTok(P, tok, idx) {
+  function dispTok(P, tok0, idx) {
+    const tok = tok0.replace(/[.,!?]+$/, '');
     const core = coreOf(tok)[0].toLowerCase();
     if (/^I(['’]|$)/.test(tok) || P.names.has(core)) return tok;
     if (!/^[A-Z]/.test(tok)) return tok;
@@ -196,7 +201,7 @@
   // 문제 하나 만들기: k = 보기 개수
   function makeQ(P, it, k, rnd) {
     rnd = rnd || Math.random;
-    let disp = null, prompt, promptKo = '', say, opts, answerEn, answerKo = '', type = 'pick', target = null, parts = null, bub = null, big = false, extraT = 0, fb = '';
+    let disp = null, tdisp = null, prompt, promptKo = '', say, opts, answerEn, answerKo = '', type = 'pick', target = null, parts = null, bub = null, big = false, extraT = 0, fb = '';
     const m = it.mode;
     if (m === 'A') {
       const d = pick(candA(P, it), k - 1, it.unit, rnd);
@@ -230,11 +235,11 @@
       opts = letterOpts(ch[idx], k, rnd);
     } else if (m === 'S') {
       target = P.grade === 6 ? chunks(it.en) : it.en.split('');
-      parts = shufDiff(target, rnd); type = 'build'; disp = parts.map(function (x) { return x.toLowerCase(); });
+      parts = shufDiff(target, rnd); type = 'build'; disp = parts.map(function (x) { return x.toLowerCase(); }); tdisp = target.map(function (x) { return x.toLowerCase(); });
       prompt = (it.emoji ? it.emoji + ' ' : '') + it.ko; say = it.en; answerEn = it.en; answerKo = it.ko;
       extraT = 1.3 * target.length; opts = [];
     } else if (m === 'H') {
-      target = tokensOf(it.en); parts = shufDiff(target, rnd); type = 'build'; disp = parts.map(function (x) { return dispTok(P, x); });
+      target = tokensOf(it.en); parts = shufDiff(target, rnd); type = 'build'; disp = parts.map(function (x) { return dispTok(P, x); }); tdisp = target.map(function (x) { return dispTok(P, x); });
       prompt = it.ko; say = it.en; answerEn = it.en; answerKo = it.ko;
       extraT = 2.2 * target.length; opts = [];
     } else if (m === 'I') {
@@ -275,7 +280,7 @@
       prompt = mk.join(' '); promptKo = it.ko; say = ''; answerEn = it.en; answerKo = it.ko; extraT = 2;
       opts = d.map(function (e) { return { t: e.en, ok: false }; }); opts.push({ t: ans, ok: true });
     }
-    return { mode: m, type: type, target: target, parts: parts, disp: disp, unit: it.unit, keys: it.keys, prompt: prompt, promptKo: promptKo, emoji: m === 'C' ? (it.emoji || '') : '', say: say, answerEn: answerEn, answerKo: answerKo, bub: bub || prompt, big: big, extraT: extraT, fb: fb, opts: type === 'build' ? [] : shuffle(opts, rnd), item: it };
+    return { mode: m, type: type, target: target, parts: parts, disp: disp, tdisp: tdisp, unit: it.unit, keys: it.keys, prompt: prompt, promptKo: promptKo, emoji: m === 'C' ? (it.emoji || '') : '', say: say, answerEn: answerEn, answerKo: answerKo, bub: bub || prompt, big: big, extraT: extraT, fb: fb, opts: type === 'build' ? [] : shuffle(opts, rnd), item: it };
   }
 
   const api = { build: build, makeQ: makeQ, norm: norm, group: group, isYN: isYN, koOverlap: koOverlap, candA: candA, candB: candB, candC: candC, shuffle: shuffle, chunks: chunks, tokensOf: tokensOf };
