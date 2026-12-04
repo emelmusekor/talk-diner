@@ -555,6 +555,8 @@
     particles(c, '+' + coins, c.gold || c.vip || c.boss ? '#e8590c' : '#b8860b'); for (let i = 0; i < (c.gold || c.boss ? 12 : 6); i++) pHeart(c);
     sfx(c.gold || c.boss ? 'gold' : 'ding'); setTimeout(function () { sfx('coin'); }, 120);
     if (G.combo >= 3) { c.combo = G.combo; particles(c, '콤보 ' + G.combo, '#e8590c', 26); }
+    if (c.seat >= 0) G.hop = { seat: c.seat, t: 0 };
+    if (G.combo >= 5 && G.combo % 5 === 0) confetti();
     say(c.q.answerEn);
     if (c.redo) toast('다시 맞혔어요! 멋져요! 🌟', 'good');
     if (c.boss && !c.bossBad) toast('평론가가 별 다섯 개를 줬어요! ⭐', 'good');
@@ -600,6 +602,11 @@
   /* 입자 */
   function particles(c, txt, col, dy) { G.parts.push({ type: 'text', x: c.x, y: c.y - 190 * c.s - (dy || 0), vy: -40, life: 1.3, max: 1.3, txt: txt, col: col }); }
   function pHeart(c) { G.parts.push({ type: 'heart', x: c.x + (rnd() - 0.5) * 60, y: c.y - 150 * c.s, vx: (rnd() - 0.5) * 60, vy: -60 - rnd() * 60, life: 1.1, max: 1.1 }); }
+  function confetti() {
+    const W = L.W, cl = ['#ff6b6b', '#ffd43b', '#4dabf7', '#51cf66', '#f783ac', '#ffa94d'];
+    for (let i = 0; i < 36; i++) G.parts.push({ type: 'conf', x: W * (0.1 + rnd() * 0.8), y: 40 + rnd() * 30, vx: (rnd() - 0.5) * 120, vy: -40 + rnd() * 80, g: 220, life: 1.6, max: 1.6, col: cl[i % 6], r: rnd() * 6 });
+    sfx('gold'); G.shake = 0.2;
+  }
   function pSteam(c) { G.parts.push({ type: 'steam', x: c.x + (rnd() - 0.5) * 70, y: c.y - 150 * c.s, vx: (rnd() - 0.5) * 50, vy: -40 - rnd() * 40, life: 0.9, max: 0.9 }); }
 
   /* 갱신 */
@@ -652,7 +659,8 @@
         if (c.hold <= 0) { c.out = true; c.outT = 1.4; if (c.seat >= 0 && G.seats[c.seat] === c) G.seats[c.seat] = null; c.seat = -1; }
       } else { c.outT -= dt; if (c.outT <= 0) G.custs.splice(k, 1); }
     }
-    G.parts = G.parts.filter(function (p) { p.life -= dt; p.x += (p.vx || 0) * dt; p.y += p.vy * dt; return p.life > 0; });
+    G.parts = G.parts.filter(function (p) { p.life -= dt; if (p.g) p.vy += p.g * dt; p.x += (p.vx || 0) * dt; p.y += p.vy * dt; return p.life > 0; });
+    if (G.hop) { G.hop.t += dt; if (G.hop.t > 1.3) G.hop = null; }
     if (AUTO && !qs.has('nobot') && AUTOV !== 'idle') bot(dt);
     hud2 += dt; if (hud2 > 0.25) { hud2 = 0; hud(); }
   }
@@ -810,6 +818,7 @@
       const a = Math.max(0, Math.min(1, p.life / p.max * 1.5));
       c.globalAlpha = a;
       if (p.type === 'text') { c.font = '800 24px ' + A.FONT; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(p.txt, p.x, p.y); c.fillStyle = p.col; c.fillText(p.txt, p.x, p.y); }
+      else if (p.type === 'conf') { c.save(); c.translate(p.x, p.y); c.rotate(p.r + p.life * 6); c.fillStyle = p.col; c.fillRect(-5, -3, 10, 6); c.restore(); }
       else if (p.type === 'heart') { c.font = '22px ' + A.FONT; c.textAlign = 'center'; c.fillStyle = '#ff5c7a'; c.fillText('♥', p.x, p.y); }
       else { c.beginPath(); c.arc(p.x, p.y, 6 + (1 - a) * 8, 0, 7); c.fillStyle = 'rgba(255,90,90,.6)'; c.fill(); }
       c.globalAlpha = 1;
@@ -823,8 +832,13 @@
     if (S.up.timer > 0) a.push({ e: g === 4 ? '⏳' : '🧭', l: S.up.timer });
     c.save();
     a.forEach(function (o, i) {
-      const x = 36 + i * 52, y = H - 46 + Math.sin(t * 3 + i) * 2;
+      let x = 36 + i * 52, y = H - 46 + Math.sin(t * 3 + i) * 2, tray = false;
+      if (i === 0 && S.up.helper > 0 && G && G.hop) {
+        const h = G.hop.t, tx = (G.hop.seat + 0.5) * (W / 3), u = h < 0.45 ? h / 0.45 : h < 0.75 ? 1 : 1 - (h - 0.75) / 0.55, e = u * u * (3 - 2 * u);
+        x = x + (tx - x) * Math.max(0, Math.min(1, e)); y -= Math.abs(Math.sin(h * 9)) * 14 * (h < 1.3 ? 1 : 0); tray = h < 0.75;
+      }
       c.font = '34px ' + A.FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(o.e, x, y);
+      if (tray) { c.font = '20px ' + A.FONT; c.fillText('🍽️', x + 4, y - 26); }
       c.font = '800 12px ' + A.FONT; c.fillStyle = '#fff'; c.fillText('●'.repeat(o.l), x, y + 24);
     });
     c.restore();
