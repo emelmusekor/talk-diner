@@ -396,8 +396,15 @@
   }
   function kFor(it) { return (it.mode === 'I' || it.mode === 'J') ? Math.min(G.k, 3) : G.k; }
   function stagePat(q, mul) { return Math.max(10, G.pat * (mul || 1) + Math.min(6, (q.bub || '').length * 0.07)) + q.extraT + readT(q); }
-  // 손님 말과 영어 보기를 읽는 시간(1초에 여덟 글자쯤, 첫 구역은 여섯 글자). 손님이 기다리는 시간과 다음 손님이 오는 간격에 더해요
-  function readT(q) { return ENGR.extra([q.bub].concat(q.type === 'build' ? q.parts.join(' ') : q.opts.map(function (o) { return o.t; })), G.d.z === 1 ? 6 : 8, 26); }
+  // 손님 말과 영어 보기를 읽는 시간. 손님이 기다리는 시간과 다음 손님이 오는 간격에 더해요
+  // 맞힌 주문에서 1초에 몇 글자를 읽는지 재서(5~8글자 사이) 천천히 읽는 학생에게는 더 길게 줘요
+  let ownCps = 0;
+  function engOf(q) { return [q.bub].concat(q.type === 'build' ? q.parts.join(' ') : q.opts.map(function (o) { return o.t; })); }
+  function readT(q) { return ENGR.extra(engOf(q), ownCps ? Math.max(5, Math.min(8, ownCps)) : G.d.z === 1 ? 6 : 7, 32); }
+  function notePace(c) {
+    const n = ENGR.extra(engOf(c.q), 1, 999); if (n < 20 || c.at == null) return;
+    const v = n / Math.max(1, G.t - c.at - 2); ownCps = ownCps ? ownCps * 0.7 + v * 0.3 : v;
+  }
   function spawn(item, redo, o) {
     o = o || {};
     const q = I.makeQ(G.P, item, kFor(item), rnd);
@@ -435,7 +442,7 @@
   function waiting() { return G.queue.length > 0 || G.seats.some(function (c) { return c && c.state === 'wait'; }); }
 
   /* 선택·패널 */
-  function setSel(c, speak) { G.sel = c; renderPanel(); if (c && speak) sayPrompt(c); }
+  function setSel(c, speak) { G.sel = c; if (c && c.at == null) c.at = G.t; renderPanel(); if (c && speak) sayPrompt(c); }
   function sayPrompt(c) { if (c.q.say) say(c.q.say); }
   function autoSel() {
     let best = null;
@@ -547,7 +554,7 @@
     else S.cards[id]++;
   }
   function serve(c) {
-    c.state = 'happy'; c.hold = 0.95;
+    notePace(c); c.state = 'happy'; c.hold = 0.95;
     const fr = c.pat / c.patMax;
     G.combo++;
     let coins = 10 + G.pk.menuBonus + Math.round(5 * fr) + Math.min(5, Math.max(0, G.combo - 2));
@@ -599,7 +606,7 @@
     if (!G.ending) autoSelLater(why === 'wrong' ? 900 : 350);
   }
   function startStage(c) {
-    c.q = c.stages[c.si]; c.txt = c.q.bub; c.bi = 0; c.used = []; c.strikes = 0; c.pat = c.patMax = stagePat(c.q, 1.5);
+    c.q = c.stages[c.si]; c.txt = c.q.bub; c.bi = 0; c.used = []; c.strikes = 0; c.at = G.t; c.pat = c.patMax = stagePat(c.q, 1.5);
     banner('평론가 문제 ' + (c.si + 1) + '/' + c.stages.length);
   }
   function bossStep(c, ok, why) {
@@ -642,6 +649,8 @@
     else if (G.phase === 'main') {
       if (G.forks === undefined) G.forks = forkAt();
       if (G.forks.length && G.handled >= G.forks[0] && G.spawned < G.total - 3 && !G.sel && !G.ending && !G.fk) { G.forks.shift(); forkOpen(); return; }
+      // 천천히 하는 학생도 한 판이 4분쯤에서 끝나게, 손님이 열둘 넘게 왔으면 문 닫을 시간
+      if (!d.endless && G.t > 180 && G.spawned >= 12 && G.total > G.spawned + 2) { G.total = G.spawned + 2; banner('곧 문 닫을 시간!'); hud(); }
       if (G.spawned < G.total) {
         G.spawnT -= dt * (G.away ? 5 : G.queue.length ? 0.5 : 1); // 세 자리가 차고 줄까지 섰으면 다음 손님은 천천히
         if (!waiting() && G.spawnT > 0.6) G.spawnT = 0.6;
