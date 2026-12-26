@@ -333,23 +333,29 @@
     G.spawnT = Math.min(G.spawnT, 1.2); sfx('pick'); banner(i === 0 ? '손님 몰이! 코인 2배' : '숨 돌리기'); hud();
   }
 
-  function startShift(g, u, s, pi) {
-    pi = (pi === 0 || pi === 2) ? pi : 1; PREP_LAST = pi;
+  /* 반 대결 판: 하트·갈림길 없이 시간이 끝날 때까지. 손님이 오는 빠르기와 기다리는 시간은 모두 같고, 꾸미기·도구 덕은 점수에 넣지 않아요 */
+  const LIVED = {
+    4: R(2, '', '반 대결', '', ['A', 'D', 'F', 'Cw', 'M', 'B'], 0, [1, 1], 1.35, { k: 4, endless: 1, live: 1 }),
+    6: R(2, '', '반 대결', '', ['A', 'B', 'C', 'K', 'J'], 0, [1, 1], 1.5, { k: 4, endless: 1, live: 1 })
+  };
+  function startShift(g, u, s, pi, lv) {
+    pi = (pi === 0 || pi === 2) ? pi : 1; if (!lv) PREP_LAST = pi;
     stopSay();
     S.grade = g; S.unit = u; save();
     try { CL.begin(); } catch (e) { }
-    const P = pool(g), d = RD[g][s - 1], pk = perk();
+    const P = pool(g), d = lv ? LIVED[g] : RD[g][s - 1], pk = lv ? { pat: 1, coin: 1, hearts: BASEH, menuBonus: 0, hints: 2 } : perk();
     const units = d.all ? Array.from({ length: 12 }, function (_, i) { return i + 1; }) : d.prev ? Array.from({ length: u }, function (_, i) { return i + 1; }) : [u];
     const hide = !!d.hide && S.voi && canSpeak() && !NOSND;
-    const fkey = g + ':' + u + ':' + s, help = (FAILS[fkey] || 0) >= 2;
+    const fkey = g + ':' + u + ':' + s, help = !lv && (FAILS[fkey] || 0) >= 2;
     const maxH = (d.hearts ? d.hearts + (pk.hearts - BASEH) : pk.hearts) + (help ? 1 : 0);
     G = {
       running: true, g: g, u: u, s: s, d: d, P: P, units: units, hide: hide, hearts: maxH, maxH: maxH, lost: 0, earned: 0, handled: 0, spawned: 0, total: d.endless ? 99999 : d.N + (d.boss ? 1 : 0),
       fk: null, forks: undefined, custs: [], queue: [], seats: [null, null, null], t: 0, spawnT: 0.6, missed: new Map(), newKeys: 0, combo: 0, phase: 'main', sel: null, parts: [], decks: {},
       shake: 0, bell: 0, redoList: [], ending: 0, fail: false, missL: [], k: d.k || 4, pk: pk, bot: 0, redoN: 0, served: 0, okN: 0, hints: pk.hints + (help ? 1 : 0), help: help, fkey: fkey, newCards: [], swarmDone: false, bossDone: false,
-      pat: ((g === 4 ? 21 : 18) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat * (help ? 1.15 : 1) * PREP[pi].pat, pi: pi, pcoin: PREP[pi].coin, psp: PREP[pi].sp
+      pat: ((g === 4 ? 21 : 18) * d.pm * (1 - 0.012 * (u - 1))) * pk.pat * (help ? 1.15 : 1) * PREP[pi].pat, pi: pi, pcoin: PREP[pi].coin, psp: PREP[pi].sp, live: lv ? { sc: lv.sc || 0, guests: [], sentAt: -99 } : null
     };
     if (!d.endless && d.kinds.length === 1 && !d.boss) { const dn = deck(d.kinds[0]).length; if (dn && dn * 3 < d.N) G.total = Math.max(12, dn * 3); }
+    if (lv) { G.running = false; ownCps = 0; $('#hTitle').textContent = u + '단원'; hud(); show('play'); $('#pause').classList.add('hidden'); $('#toast').innerHTML = ''; $('#banner').classList.remove('show'); renderPanel(); layoutPlay(); return; }
     $('#hTitle').textContent = u + '일차 · ' + d.name + (pi !== 1 ? ' ' + PREP[pi].ic : '');
     buildHearts(); hud();
     show('play'); $('#pause').classList.add('hidden');
@@ -366,7 +372,7 @@
   function hud() {
     for (let i = 0; i < G.maxH; i++) { const e = $('#ht' + i); if (e) e.querySelector('path').setAttribute('fill', i < G.hearts ? '#ff5c7a' : '#e9d9c8'); }
     $('#hProg').textContent = G.phase === 'redo' ? '단골손님 다시' : G.d.endless ? '손님 ' + G.served + '명' : '손님 ' + Math.min(G.handled, G.total) + '/' + G.total + (G.fk ? ' ' + G.fk.ic + G.fk.n : '');
-    $('#pCoins').textContent = S.coins;
+    $('#pCoins').textContent = G.live ? G.live.sc : S.coins;
   }
   function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   function toast(t, cls) { const el = $('#toast'); el.innerHTML = '<div class="' + (cls || '') + '">' + t + '</div>'; clearTimeout(toast._t); toast._t = setTimeout(function () { el.innerHTML = ''; }, 2600); }
@@ -411,7 +417,7 @@
     let pat = stagePat(q, o.mul);
     if (redo) pat = 45 + q.extraT;
     const ds = designs(G.g);
-    const vip = !redo && !o.boss && rnd() < (G.d.vip || 0), gold = !redo && !vip && !o.boss && rnd() < (G.d.fest ? 0.16 : 0.06);
+    const vip = !redo && !o.boss && rnd() < (G.d.vip || 0), gold = G.live ? !o.guest && G.spawned % 8 === 0 : !redo && !vip && !o.boss && rnd() < (G.d.fest ? 0.16 : 0.06); // 대결에서는 여덟째 손님마다 똑같이
     if (vip) pat *= 0.85; if (gold) pat *= 1.15;
     let fkm = null; if (!redo && !o.boss && G.fk && G.fk.n > 0) { fkm = G.fk; pat *= fkm.pat; G.fk.n--; if (G.fk.n <= 0) G.fk = null; }
     const c = { id: ++cid, q: q, txt: q.bub, design: ds[Math.floor(rnd() * ds.length)], shirt: gold ? '#ffd43b' : vip ? '#b197fc' : A.SHIRTS[Math.floor(rnd() * A.SHIRTS.length)], x: (L ? L.W : 900) + 80, y: 0, s: 1, seat: -1, state: 'wait', hold: 0, out: false, outT: 0, pat: pat, patMax: pat, redo: !!redo, ph: rnd() * 6, dish: null, ty: 0, vip: vip, gold: gold, bi: 0, used: [], strikes: 0, boss: false };
@@ -420,6 +426,7 @@
       c.pat = c.patMax = stagePat(c.q, 1.5); c.design = Object.assign({}, ds[Math.floor(rnd() * ds.length)], { acc: null }); c.shirt = '#e03131';
     }
     if (fkm) { c.fk = fkm.ic; c.fkCoin = fkm.coin; }
+    if (o.guest) c.guest = o.guest;
     c.y = L ? L.H : 400;
     G.custs.push(c);
     const fs = G.seats.indexOf(null);
@@ -550,7 +557,7 @@
   }
   function giveCard(c) {
     const id = c.design.id; if (!id) return;
-    if (!S.cards[id]) { S.cards[id] = 1; G.newCards.push(c.design); S.coins += 15; G.earned += 15; particles(c, '새 친구! ' + c.design.nm, '#2b8a3e', 52); sfx('gold'); }
+    if (!S.cards[id]) { S.cards[id] = 1; G.newCards.push(c.design); S.coins += 15; G.earned += 15; if (!G.live) { particles(c, '새 친구! ' + c.design.nm, '#2b8a3e', 52); sfx('gold'); } }
     else S.cards[id]++;
   }
   function serve(c) {
@@ -563,6 +570,7 @@
     if (c.boss) coins = Math.round(coins * (c.bossBad ? 1.5 : 4));
     coins = Math.round(coins * G.pk.coin * G.pcoin);
     if (c.redo) coins = Math.round(coins * 0.6);
+    if (G.live) { coins = (10 + Math.round(5 * fr) + Math.min(5, Math.max(0, G.combo - 2))) * (c.guest || c.gold ? 2 : 1); G.live.sc += coins; LIVE.answer(true, G.live.sc); }
     S.coins += coins; G.earned += coins;
     const mn = unlocked(); c.dish = { id: mn[Math.floor(rnd() * mn.length)] };
     if (c.boss) { if (!c.q.noMark) markDone(c.q); } else markDone(c.q);
@@ -584,9 +592,12 @@
   function autoSelLater(ms) { renderPanel(); if (G) G.selT = (ms || 350) / 1000; }
   function loseHeart(c, why) {
     const q = c.q; if (why === 'late') G.lateN = (G.lateN || 0) + 1;
+    if (G.live) { // 대결: 하트는 줄지 않고, 놓친 손님은 친구 가게로 가요
+      if (why !== 'late') { G.live.sc = Math.max(0, G.live.sc - 5); particles(c, '-5', '#e03131', 26); } LIVE.answer(false, G.live.sc); if (why === 'late' && !c.guest && G.t - G.live.sentAt > 7 && (G.idle || 0) < 25) { G.live.sentAt = G.t; LIVE.hit('guest', 'low', 0); }
+    }
     if (!c.redo) {
       if (G.combo >= 3) particles(c, '콤보 끊김', '#868e96', 0);
-      G.hearts--; G.lost++; G.combo = 0; G.missed.set(q.keys[0], q.item); G.missL.push({ en: q.answerEn, ko: q.answerKo });
+      if (!G.live) G.hearts--; G.lost++; G.combo = 0; G.missed.set(q.keys[0], q.item); G.missL.push({ en: q.answerEn, ko: q.answerKo });
       G.shake = 0.35; const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     }
     sfx('bad');
@@ -603,7 +614,7 @@
     if (!c.redo) G.handled++;
     loseHeart(c, why);
     if (G.sel === c) { G.sel = null; renderPanel(); }
-    if (!G.ending) autoSelLater(why === 'wrong' ? 900 : 350);
+    if (!G.ending) autoSelLater(why === 'wrong' ? (G.live ? 1500 : 900) : 350);
   }
   function startStage(c) {
     c.q = c.stages[c.si]; c.txt = c.q.bub; c.bi = 0; c.used = []; c.strikes = 0; c.at = G.t; c.pat = c.patMax = stagePat(c.q, 1.5);
@@ -641,11 +652,14 @@
   function update(dt) {
     // 화면을 한참 안 누르면 손님이 빨리 떠나요. 읽는 시간만큼은 기다려 줘요
     const idleTh = (G.sel && G.sel.q.extraT > 0 ? 10 : 8) + (G.sel ? readT(G.sel.q) : 0);
-    if (G.idle > idleTh) G.away = true;
+    if (G.idle > idleTh && !G.live) G.away = true;
     if (G.selT > 0) { G.selT -= dt; if (G.selT <= 0 && !G.sel && !G.ending) autoSel(); }
     G.t += dt; G.idle = (G.idle || 0) + dt; if (G.bell > 0) G.bell -= dt; if (G.shake > 0) G.shake -= dt;
     const d = G.d;
-    if (G.ending) { G.ending -= dt; if (G.ending <= 0) finish(); }
+    if (G.live) { // 빈자리가 나면 곧 다음 손님. 친구 가게에서 온 손님이 먼저
+      if (G.seats.indexOf(null) >= 0) { G.spawnT -= dt; if (G.spawnT <= 0) { G.spawned++; const by = G.live.guests.shift(); spawn(nextItem(), false, { guest: by }); G.spawnT = G.spawned < 3 ? 1.4 : 0.8; } }
+    }
+    else if (G.ending) { G.ending -= dt; if (G.ending <= 0) finish(); }
     else if (G.phase === 'main') {
       if (G.forks === undefined) G.forks = forkAt();
       if (G.forks.length && G.handled >= G.forks[0] && G.spawned < G.total - 3 && !G.sel && !G.ending && !G.fk) { G.forks.shift(); forkOpen(); return; }
@@ -847,6 +861,7 @@
       if (u.out || u.state !== 'wait') return;
       const fr = u.pat / u.patMax, by = u.y - 188 * u.s, bw = u.seat >= 0 ? 72 * Math.max(0.7, u.s) : 36;
       A.drawBar(c, u.x, by, bw, fr);
+      if (u.guest) { c.font = '800 15px ' + A.FONT; c.textAlign = 'center'; const gw = c.measureText(u.guest + '네 손님 ×2').width + 14; A.rr(c, u.x - gw / 2, u.y - 34 * u.s, gw, 22, 11); c.fillStyle = '#1f8fff'; c.fill(); c.fillStyle = '#fff'; c.fillText(u.guest + '네 손님 ×2', u.x, u.y - 34 * u.s + 16); }
       if (u.vip || u.gold || u.boss || u.fk) { c.font = '18px ' + A.FONT; c.textAlign = 'center'; c.fillStyle = '#000'; c.fillText(u.boss ? (u.si + 1) + '/' + u.stages.length : u.gold ? '✨' : u.vip ? '👑' : u.fk, u.x - bw / 2 - (u.boss ? 20 : 14), by + 7); }
       if (u.seat >= 0) {
         const txt = (G.hide && u.q.say) ? '♪ 🔊 ♪' : u.txt;
@@ -895,11 +910,27 @@
 
   /* ---------- 일시정지 ---------- */
   let paused = false;
-  function pause(v) { paused = v || forkOn; $('#pause').classList.toggle('hidden', !v); if (v) stopSay(); }
+  function pause(v) { if (G && G.live && G.running) v = false; paused = v || forkOn; $('#pause').classList.toggle('hidden', !v); if (v) stopSay(); }
   $('#bPause').onclick = function () { pause(true); };
   $('#pGo').onclick = function () { pause(false); };
   $('#pHome').onclick = function () { forkOn = false; $('#fork').classList.add('hidden'); pause(false); if (G) G.running = false; stopSay(); show('home'); };
   document.addEventListener('visibilitychange', function () { if (document.hidden && screen === 'play' && G && G.running && !AUTO) pause(true); });
+
+  /* ---------- 반 대결 ---------- */
+  function liveStop() { if (G) { G.running = false; } stopSay(); }
+  window.LIVE_GAME = {
+    id: 'td',
+    quit: function () { forkOn = false; clearTimeout(forkT); $('#fork').classList.add('hidden'); prepClose(); liveStop(); pause(false); if (G) G.live = null; if (screen !== 'home') show('home'); },
+    prep: function (o) { forkOn = false; paused = false; $('#fork').classList.add('hidden'); prepClose(); startShift(o.g, o.u, 1, 1, { sc: o.sc }); },
+    go: function (o) { ac(); G.running = true; G.spawnT = 0; if (!o.late) { banner('영업 시작!'); sfx('door'); } },
+    end: function () {
+      if (!G || !G.live) return {}; liveStop(); save(); const seen = {};
+      return { sc: G.live.sc, review: G.missL.slice().reverse().filter(function (x) { if (!x.en || seen[x.en]) return false; seen[x.en] = 1; return true; }).slice(0, 4).map(function (x) { return [x.en, x.ko]; }) };
+    },
+    hit: function (k, m) { if (k === 'guest' && G && G.live && G.running) { if (G.live.guests.length < 3) G.live.guests.push(m.by); sfx('gold'); LIVE.toast(m.by + '네 가게를 떠난 손님이 우리 가게로 와요', 1800); } },
+    did: function (k, m) { if (k === 'guest' && !m.no) LIVE.toast('손님이 ' + m.to + '네 가게로 갔어요', 1800); },
+    sfx: function (n) { const f = { tap: 'pick', count: 'pick', go: 'gold', got: 'coin', throw: 'door', splash: 'bad', up: 'coin', tick: 'pick', end: 'door', win: 'win', fin: 'win', invite: 'door' }[n]; if (f) sfx(f); }
+  };
 
   /* ---------- 입력 ---------- */
   $('#cv').addEventListener('pointerdown', function (e) {

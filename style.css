@@ -209,3 +209,5 @@ body[data-w="6"] #signSub{background:#ffd43b}
 .seg button{min-height:44px}
 .corner{font-size:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .corner a{color:#5b3a29;opacity:1;min-height:40px;padding:0 8px;display:inline-flex;align-items:center}
+/* 반 대결 중(위쪽 순위 줄이 있을 때) */
+.lv-on :is(#hHearts,#bPause){display:none}.lv-on #hCoin{margin-left:auto}
