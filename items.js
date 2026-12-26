@@ -142,7 +142,7 @@
         if (tk.length <= 5) un.Cs.push(it);
         if (tk.length >= 3 && tk.length <= 8) un.H.push(Object.assign({ mode: 'H' }, base));
         if (tk.length >= 3 && swapBad(P0, tk).ok) un.I.push(Object.assign({ mode: 'I' }, base));
-        if (tk.length >= 3 && tk.some(function (t) { return /^[A-Za-z]{3,}$/.test(coreOf(t)[0]); })) un.K.push(Object.assign({ mode: 'K' }, base));
+        if (tk.length >= 3 && tk.some(function (t, i) { return i > 0 && /^[A-Za-z]{3,}$/.test(coreOf(t)[0]); })) un.K.push(Object.assign({ mode: 'K' }, base));
       });
       u.qa.forEach(function (x) {
         const key = 'q:' + x.q + '|' + x.a; un.keys.add(key);
@@ -272,7 +272,8 @@
       tk.forEach(function (t, i) { if (/^[A-Za-z]{3,}$/.test(coreOf(t)[0])) cands.push(i); });
       const inS = new Set(tk.map(function (t) { return coreOf(t)[0].toLowerCase(); }));
       let bi = -1, cr = null, ans = '', d = [];
-      const co = shuffle(cands, rnd);
+      // 문장 첫 낱말은 대문자라 오답이 달·요일 이름뿐이 되니 다른 낱말부터 비워요
+      const co = shuffle(cands.filter(function (i) { return i > 0; }), rnd).concat(cands.filter(function (i) { return i === 0; }));
       for (let ci = 0; ci < co.length && d.length < k - 1; ci++) {
         bi = co[ci]; cr = coreOf(tk[bi]); ans = cr[0];
         const upper = ans[0] !== ans[0].toLowerCase();
@@ -282,7 +283,11 @@
           const t2 = tk.slice(); t2[bi] = e.en + cr[1];
           return !P.sentSet.has(norm(t2.join(' ')));
         }), function (e) { return e.en.toLowerCase(); });
-        d = pick(pool, k - 1, it.unit, rnd);
+        // 글자 수가 비슷한 낱말로 골라 길이만 보고는 못 맞히게
+        const near = pool.filter(function (e) { return Math.abs(e.en.length - ans.length) <= 1; });
+        d = pick(near.length >= k + 1 ? near : pool, k - 1, it.unit, rnd);
+        const sh = pool.filter(function (e) { return e.en.length <= ans.length && e.en.length >= ans.length - 2 && d.indexOf(e) < 0; });
+        if (sh.length && d.length === k - 1 && d.every(function (e) { return e.en.length > ans.length; })) d[0] = sh[Math.floor(rnd() * sh.length)];
       }
       const mk = tk.slice(); mk[bi] = '____' + cr[1];
       prompt = mk.join(' '); promptKo = it.ko; say = ''; answerEn = it.en; answerKo = it.ko; extraT = 2;

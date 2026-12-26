@@ -113,7 +113,7 @@
       R(2, '💬', '자연스러운 대화', '말이 이어지는 대화는?', ['J'], 19, [8, 6.5], 1.0, { k: 3 }),
       R(2, '📞', '배달 주문', '전화로 온 주문! 귀로만', ['H', 'A'], 18, [7.4, 6], 0.95, { k: 4, hide: 1, vip: 0.3 }),
       R(2, '🔥', '영업 러시', '여러 가지를 섞어 빠르게', ['A', 'B', 'C', 'K'], 26, [6.4, 5], 0.92, { k: 4 }),
-      R(3, '🎪', '축제 날', '코인 1.5배, 단체 손님도!', ['A', 'J', 'K', 'B'], 28, [5.6, 4.2], 0.9, { k: 4, fest: 1, swarm: 1 }),
+      R(3, '🎪', '축제 날', '코인 1.5배, 단체 손님도!', ['A', 'J', 'K', 'B'], 24, [7.4, 6.2], 1.05, { k: 4, fest: 1, swarm: 1 }),
       R(3, '🔡', '철자 조각 간판', '조각을 이어 낱말을 만들어요', ['S', 'S', 'K'], 19, [8, 6.5], 1.0, { k: 4 }),
       R(3, '🌙', '정전! 귀로만 영업', '깜깜해요. 소리만 들어요', ['A', 'B', 'H'], 22, [6.4, 5], 0.88, { k: 4, hide: 1, dark: 1 }),
       R(3, '🚚', '단체 손님', '한꺼번에 몰려와요', ['I', 'K', 'H', 'A'], 24, [7.6, 6.2], 1.0, { k: 4, swarm: 1 }),
@@ -141,7 +141,7 @@
 
   /* ---------- 소리 ---------- */
   let AC = null;
-  function touch() { if (G) G.idle = 0; }
+  function touch() { if (G) { G.idle = 0; G.away = false; } }
   function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
   function tone(f, d, type, v, delay, slide) {
     if (!S.snd) return; const a = ac(); if (!a) return;
@@ -396,8 +396,8 @@
   }
   function kFor(it) { return (it.mode === 'I' || it.mode === 'J') ? Math.min(G.k, 3) : G.k; }
   function stagePat(q, mul) { return Math.max(10, G.pat * (mul || 1) + Math.min(6, (q.bub || '').length * 0.07)) + q.extraT + readT(q); }
-  // 영어 보기를 읽는 시간
-  function readT(q) { return q.type === 'build' ? 0 : ENGR.extra(q.opts.map(function (o) { return o.t; }), G.g === 4 ? 14 : 18, 7); }
+  // 손님 말과 영어 보기를 읽는 시간(1초에 여덟 글자쯤, 첫 구역은 여섯 글자). 손님이 기다리는 시간과 다음 손님이 오는 간격에 더해요
+  function readT(q) { return ENGR.extra([q.bub].concat(q.type === 'build' ? q.parts.join(' ') : q.opts.map(function (o) { return o.t; })), G.d.z === 1 ? 6 : 8, 26); }
   function spawn(item, redo, o) {
     o = o || {};
     const q = I.makeQ(G.P, item, kFor(item), rnd);
@@ -468,7 +468,7 @@
       });
       return;
     }
-    op.className = (q.big ? 'emo ' : '') + (q.mode === 'I' || q.mode === 'J' ? 'lines' : '');
+    op.className = optsCls(q);
     q.opts.forEach(function (o, i) {
       const b = document.createElement('button'); b.className = 'opt' + (o.gone ? ' gone' : ''); b.innerHTML = '<span class="k">' + (i + 1) + '</span>';
       const sp = document.createElement('span'); sp.className = 't'; sp.textContent = o.t; b.appendChild(sp);
@@ -527,9 +527,10 @@
       $('#slots').innerHTML = shown(q).map(function (t) { return '<span class="sl on' + (bad ? ' bad' : '') + '">' + esc(t) + '</span>'; }).join('');
     } catch (e) { }
   }
+  function optsCls(q) { return (q.big ? 'emo ' : '') + (q.mode === 'I' || q.mode === 'J' ? 'lines' : ''); }
   function fbShow(q, i) {
     try {
-      const op = $('#opts'); op.innerHTML = '';
+      const op = $('#opts'); op.innerHTML = ''; op.className = optsCls(q);
       q.opts.forEach(function (o, k) {
         const b = document.createElement('button'); b.className = 'opt fb' + (o.ok ? ' yes' : (k === i ? ' no' : '')) + (o.gone ? ' gone' : '');
         b.innerHTML = '<span class="k">' + (k + 1) + '</span>'; const sp = document.createElement('span'); sp.className = 't'; sp.textContent = o.t; b.appendChild(sp); op.appendChild(b);
@@ -631,7 +632,9 @@
     else resolve(c, false, 'late');
   }
   function update(dt) {
+    // 화면을 한참 안 누르면 손님이 빨리 떠나요. 읽는 시간만큼은 기다려 줘요
     const idleTh = (G.sel && G.sel.q.extraT > 0 ? 10 : 8) + (G.sel ? readT(G.sel.q) : 0);
+    if (G.idle > idleTh) G.away = true;
     if (G.selT > 0) { G.selT -= dt; if (G.selT <= 0 && !G.sel && !G.ending) autoSel(); }
     G.t += dt; G.idle = (G.idle || 0) + dt; if (G.bell > 0) G.bell -= dt; if (G.shake > 0) G.shake -= dt;
     const d = G.d;
@@ -640,19 +643,21 @@
       if (G.forks === undefined) G.forks = forkAt();
       if (G.forks.length && G.handled >= G.forks[0] && G.spawned < G.total - 3 && !G.sel && !G.ending && !G.fk) { G.forks.shift(); forkOpen(); return; }
       if (G.spawned < G.total) {
-        G.spawnT -= dt * (G.idle > idleTh ? 2 : 1);
+        G.spawnT -= dt * (G.away ? 5 : G.queue.length ? 0.5 : 1); // 세 자리가 차고 줄까지 섰으면 다음 손님은 천천히
         if (!waiting() && G.spawnT > 0.6) G.spawnT = 0.6;
         const regular = d.boss ? G.total - 1 : G.total;
-        if (d.swarm && !G.swarmDone && G.spawned >= Math.floor(regular * 0.5) && G.spawned < regular - 3) {
+        const busy = G.queue.length + G.seats.filter(function (c) { return c && c.state === 'wait'; }).length;
+        if (d.swarm && !G.swarmDone && busy <= 1 && G.spawned >= Math.floor(regular * 0.5) && G.spawned < regular - 3) {
           G.swarmDone = true; banner('단체 손님이 몰려와요!'); sfx('gold');
-          for (let i = 0; i < 3; i++) { G.spawned++; spawn(nextItem(), false, { mul: 1.2 }); }
-          G.spawnT = 5;
+          let rt = 0; // 셋이 한꺼번에 오니 뒤 손님은 앞 손님 읽는 시간만큼 더 기다려요
+          for (let i = 0; i < 3; i++) { G.spawned++; const sc = spawn(nextItem(), false, { mul: 1.2 }); sc.patMax += rt; sc.pat = sc.patMax; rt += readT(sc.q); }
+          G.spawnT = 5 + rt;
         } else if (G.spawnT <= 0 && G.queue.length < 4) {
           if (d.boss && G.spawned === G.total - 1) {
             if (!waiting()) { G.spawned++; banner('음식 평론가가 왔어요!'); sfx('gold'); spawn(nextItem(), false, { boss: bossStages() }); }
           } else {
-            G.spawned++; spawn(nextItem(), false);
-            const f = d.endless ? Math.min(1, G.served / 30) : G.spawned / G.total; G.spawnT = lerp(d.int[0], d.int[1], f) * (0.85 + rnd() * 0.3) * G.psp * (G.fk ? G.fk.sp : 1);
+            G.spawned++; const nc = spawn(nextItem(), false);
+            const f = d.endless ? Math.min(1, G.served / 30) : G.spawned / G.total; G.spawnT = lerp(d.int[0], d.int[1], f) * (0.85 + rnd() * 0.3) * G.psp * (G.fk ? G.fk.sp : 1) + readT(nc.q);
           }
         }
       } else if (!active()) startRedo();
@@ -668,7 +673,7 @@
     for (let k = G.custs.length - 1; k >= 0; k--) {
       const c = G.custs[k];
       if (c.state === 'wait') {
-        c.pat -= dt * (c.seat >= 0 ? 1 : 0.55) * (G.idle > idleTh ? 6 : 1);
+        c.pat -= dt * (c.seat >= 0 ? 1 : 0.55) * (G.away ? 14 : 1);
         if (c.pat <= 0 && !G.ending) lateOne(c);
       } else if (!c.out) {
         c.hold -= dt;
