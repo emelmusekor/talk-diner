@@ -130,7 +130,7 @@ body[data-w="4"] .sign{background:repeating-linear-gradient(90deg,#40c9a2 0 24px
 #dayp .wd{font-size:12px;background:#2bb3a3;color:#fff;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:middle}
 body[data-w="6"] #dayp .wd{background:#3b5280}
 .grp h4{background:#2bb3a3}
-.grp.z2 h4{background:#f59f00}.grp.z3 h4{background:#e8590c}.grp.z4 h4{background:#5f3dc4}.grp.z5 h4{background:#212529}
+.grp.z2 h4{background:#9a5b00}.grp.z3 h4{background:#b8420a}.grp.z4 h4{background:#5f3dc4}.grp.z5 h4{background:#212529}
 .grp .lk{font-size:13px;color:#7a5a48;padding:2px 4px}
 .shifts{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .sbtn{padding:5px 8px;gap:6px;min-height:52px}
@@ -199,3 +199,13 @@ body[data-w="6"] #signSub{background:#ffd43b}
 .cstrip canvas.cl{background:#e9e4da;border-color:#b8a898}
 .cstrip canvas.cn{background:#fff3a8;border-color:#f5a800;animation:cpop .7s ease-out both;box-shadow:0 0 12px #f5a800}
 @keyframes cpop{0%{transform:scale(0.2) rotate(-20deg);opacity:0}60%{transform:scale(1.5) rotate(6deg);opacity:1}100%{transform:scale(1.15)}}
+/* 읽기 쉬운 색 · 누르기 쉬운 크기 */
+.seg button.on,.grp h4{background:#12766b}
+.grp.two h4{background:#b54708}
+.big{background:#c93f1c}
+.tile .t{font-size:12.5px;color:#65452f}
+.sbtn small,.item small,#prmk,#dayp .sub,.rv small{color:#65452f}
+#toast .tq{color:#5c636a}
+.seg button{min-height:44px}
+.corner{font-size:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.corner a{color:#5b3a29;opacity:1;min-height:40px;padding:0 8px;display:inline-flex;align-items:center}

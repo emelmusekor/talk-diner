@@ -1,6 +1,7 @@
 /* 문제 만들기 (화면 없음). content.js 의 낱말·문장·묻고답하기만 사용. */
 (function (root) {
   'use strict';
+  const E = root.ENGR;
   function norm(s) {
     return String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]/g, ' ').replace(/'/g, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -80,16 +81,24 @@
     while (i < L) { let n = sz; if (L - i - n === 1) n = sz + 1; out.push(word.slice(i, i + n)); i += n; }
     return out;
   }
+  // 이웃한 두 낱말을 바꿔요. 문장 부호와 맨 앞 대문자는 제자리에 둬서 생김새가 답을 알려 주지 않게 해요
+  function swapAt(P, toks, j) {
+    const t = toks.slice(), cut = function (x) { const m = /^(.*?)([.,!?]*)$/.exec(x); return [m[1], m[2]]; }, a = cut(t[j]), b = cut(t[j + 1]);
+    let x = b[0], y = a[0];
+    if (j === 0) { if (!/^I(['’]|$)/.test(y) && !P.names.has(y.toLowerCase())) y = y.charAt(0).toLowerCase() + y.slice(1); x = x.charAt(0).toUpperCase() + x.slice(1); }
+    t[j] = x + a[1]; t[j + 1] = y + b[1];
+    const s = t.join(' '), en = toks.join(' ');
+    return norm(s) === norm(en) || P.sentSet.has(norm(s)) || E.alsoOK(en, s) ? null : s;
+  }
   function swapBad(P, toks) {
+    if (/,/.test(toks.slice(0, -1).join(' '))) return { ok: false };
     const idx = [];
     for (let i = 0; i < toks.length - 1; i++) idx.push(i);
     const order = idx.slice();
     for (let i = 0; i < order.length; i++) {
       const i0 = order[i];
       if (norm(toks[i0]) === norm(toks[i0 + 1])) continue;
-      const t = toks.slice(); const x = t[i0]; t[i0] = t[i0 + 1]; t[i0 + 1] = x;
-      const s = t.join(' ');
-      if (s !== toks.join(' ') && !P.sentSet.has(norm(s))) return { list: order, ok: true };
+      if (swapAt(P, toks, i0)) return { list: order, ok: true };
     }
     return { ok: false };
   }
@@ -106,7 +115,7 @@
       u.words.forEach(function (w) { w.en.split(' ').forEach(function (x) { if (/^[A-Z]/.test(x)) names.add(coreOf(x)[0].toLowerCase()); }); });
       u.sentences.concat(u.qa.map(function (x) { return { en: x.q }; }), u.qa.map(function (x) { return { en: x.a }; })).forEach(function (s) { const tk0 = tokensOf(s.en); tk0.forEach(function (x, i) { if (i > 0 && !/[.?!]$/.test(tk0[i - 1]) && /^[A-Z]/.test(x)) names.add(coreOf(x)[0].toLowerCase()); }); });
     });
-    const P0 = { sentSet: sentSet };
+    const P0 = { sentSet: sentSet, names: names };
     L.forEach(function (u) {
       const un = { n: u.n, title: u.title, titleKo: u.titleKo, keys: new Set(), A: [], B: [], C: [], Cw: [], Cs: [], D: [], F: [], M: [], N: [], S: [], H: [], I: [], J: [], K: [], sents: u.sentences.map(function (s) { return s.en; }) };
       const sset = new Set(u.sentences.map(function (s) { return s.en; }));
@@ -116,7 +125,7 @@
         const it = Object.assign({ mode: 'C' }, base);
         un.C.push(it); un.Cw.push(it); allW.push(it);
         un.F.push(Object.assign({ mode: 'F' }, base)); allWords.push(it);
-        if (w.emoji && !DAMB.has(w.en)) { un.D.push(Object.assign({ mode: 'D' }, base)); allWE.push(it); }
+        if (w.emoji && !DAMB.has(w.en) && !E.vague(w.en)) { un.D.push(Object.assign({ mode: 'D' }, base)); allWE.push(it); }
         if (ALPHA.test(w.en) && w.en.length >= 3) {
           un.M.push(Object.assign({ mode: 'M' }, base));
           if (w.en.length >= 4) un.N.push(Object.assign({ mode: 'N' }, base));
@@ -157,12 +166,12 @@
 
   function candA(P, it) {
     return uniqBy(P.allQA.filter(function (e) {
-      return e.grp !== it.grp && norm(e.a) !== norm(it.a) && !(it.yn && e.yn) && !koOverlap(e.ko[1], it.ko[1]);
+      return e.grp !== it.grp && norm(e.a) !== norm(it.a) && !E.fits(it.q, e.a) && !(it.yn && e.yn) && !koOverlap(e.ko[1], it.ko[1]);
     }), function (e) { return norm(e.a); });
   }
   function candB(P, it) {
     return uniqBy(P.allQA.filter(function (e) {
-      return e.grp !== it.grp && norm(e.q) !== norm(it.q) && !(it.yn && e.yn) && !koOverlap(e.ko[0], it.ko[0]);
+      return e.grp !== it.grp && norm(e.q) !== norm(it.q) && !E.fits(e.q, it.a) && !(it.yn && e.yn) && !koOverlap(e.ko[0], it.ko[0]);
     }), function (e) { return norm(e.q); });
   }
   function candC(P, it) {
@@ -173,7 +182,7 @@
   }
   const COLORS = new Set(['yellow', 'red', 'blue', 'black']);
   function candD(P, it) {
-    return uniqBy(P.allWE.filter(function (e) { return (!COLORS.has(it.en) || COLORS.has(e.en)) && e.emoji !== it.emoji && norm(e.en) !== norm(it.en) && !koOverlap(e.ko, it.ko); }), function (e) { return e.emoji; });
+    return uniqBy(P.allWE.filter(function (e) { return (!COLORS.has(it.en) || COLORS.has(e.en)) && e.emoji !== it.emoji && norm(e.en) !== norm(it.en) && !E.near(e.en, it.en) && !koOverlap(e.ko, it.ko); }), function (e) { return e.emoji; });
   }
   function candF(P, it) {
     return uniqBy(P.allW.filter(function (e) { return norm(e.en) !== norm(it.en) && e.ko !== it.ko && !koOverlap(e.ko, it.ko); }), function (e) { return e.ko; });
@@ -247,8 +256,7 @@
       const ord = shuffle(tk.map(function (_, i) { return i; }).slice(0, tk.length - 1), rnd);
       for (let i = 0; i < ord.length && !bad; i++) {
         const j = ord[i]; if (norm(tk[j]) === norm(tk[j + 1])) continue;
-        const t = tk.slice(); const x = t[j]; t[j] = t[j + 1]; t[j + 1] = x; const s = t.join(' ');
-        if (s !== it.en && !P.sentSet.has(norm(s))) bad = s;
+        bad = swapAt(P, tk, j);
       }
       const others = shuffle(P.units[it.unit - 1].sents.filter(function (s) { return norm(s) !== norm(it.en); }), rnd).slice(0, k - 1);
       prompt = '틀린 주문서를 찾아요'; promptKo = ''; say = ''; answerEn = it.en; answerKo = it.ko; bub = '🧾 틀린 줄은?'; big = false;
